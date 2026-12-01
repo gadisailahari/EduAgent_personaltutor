@@ -12,6 +12,7 @@ import memory.long_term_db as db
 _tmp = tempfile.mkdtemp()
 db.DB_PATH = os.path.join(_tmp, "test.db")
 db.PROJECT_ROOT = _tmp
+db.DATA_ROOT = _tmp
 
 results = []
 

@@ -27,11 +27,26 @@ Open http://localhost:8501, name your tutor, then go to **🗂️ My modules →
 
 The first time you add notes, the embedding model (`all-MiniLM-L6-v2`, ~90 MB) downloads once.
 
+## Deploy on Railway
+
+The repo includes a `Dockerfile`, which Railway detects automatically.
+
+1. On https://railway.com: **New Project → Deploy from GitHub repo →** pick this repo.
+2. In the service's **Variables** tab, add:
+   - `GROQ_API_KEY`: your Groq key
+   - `APP_PASSWORD`: a password so only you can open your tutor
+3. Add a **Volume** (right-click the project canvas → Volume), attach it to the service, mount path `/data`.
+   Your database and uploaded notes are stored there, so they survive restarts and redeploys
+   (the app finds the volume via `RAILWAY_VOLUME_MOUNT_PATH`).
+4. **Settings → Networking → Generate Domain** to get your public URL.
+
+The first build takes a few minutes (it installs PyTorch CPU and downloads the embedding model).
+
 ### Where things are stored
 
 | What | Where |
 |---|---|
-| Your tutor settings, modules, roadmaps, progress | `database/eduagent.db` (created on first run) |
+| Your tutor settings, modules, roadmaps, progress | `database/eduagent.db` (inside the Railway volume when deployed) |
 | Notes you upload for a module | `my_modules/<module-id>/notes/` |
 | Each module's search index | `my_modules/<module-id>/index/` |
 | Sample "Python Fundamentals" module | `knowledge_base/notes/` (delete the module in the app if you don't want it) |

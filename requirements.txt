@@ -1,16 +1,17 @@
+# CPU-only PyTorch (much smaller; no GPU needed for the notes-search model)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
 groq
 langchain
-langchain-groq
-langchain-community
+langchain-core
+langchain-text-splitters
 langgraph
 streamlit
 faiss-cpu
 sentence-transformers
 pypdf
+python-docx
 sympy
 wikipedia-api
 python-dotenv
-sqlalchemy
-pandas
 numpy
-langchain-text-splitters python-docx

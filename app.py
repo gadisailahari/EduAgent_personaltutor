@@ -22,6 +22,20 @@ TUTOR = settings["tutor_name"]
 st.set_page_config(page_title=f"{TUTOR} · Study Tutor", page_icon="🎓", layout="wide")
 
 ss = st.session_state
+
+# Optional password screen: set APP_PASSWORD (e.g. on Railway) so only you can use your tutor.
+import os, hmac
+_pw = os.environ.get("APP_PASSWORD", "")
+if _pw and not ss.get("unlocked"):
+    st.title(f"🔒 {TUTOR}")
+    entered = st.text_input("Password", type="password")
+    if entered:
+        if hmac.compare_digest(entered, _pw):
+            ss.unlocked = True
+            st.rerun()
+        st.error("Wrong password.")
+    st.stop()
+
 ss.setdefault("student_id", None)
 ss.setdefault("chats", {})        # module_id -> list of messages
 ss.setdefault("memories", {})     # module_id -> ShortTermMemory

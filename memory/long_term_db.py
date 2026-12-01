@@ -18,7 +18,18 @@ import re
 from datetime import datetime
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-DB_PATH = os.path.join(PROJECT_ROOT, "database", "eduagent.db")
+# Where your database and uploaded notes live. On Railway, attach a volume and this
+# picks up its mount path automatically; locally it's the project folder.
+DATA_ROOT = os.path.abspath(os.environ.get("EDUAGENT_DATA_DIR")
+                            or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+                            or PROJECT_ROOT)
+DB_PATH = os.path.join(DATA_ROOT, "database", "eduagent.db")
+
+
+def _abs(rel_path: str) -> str:
+    """Module folders under my_modules/ live in DATA_ROOT; bundled sample files live in the project."""
+    root = DATA_ROOT if rel_path.startswith("my_modules") else PROJECT_ROOT
+    return os.path.join(root, rel_path)
 
 DEFAULT_SETTINGS = {
     "tutor_name": "EduAgent",
@@ -214,7 +225,7 @@ def create_module(name: str, description: str = "", topics: list = None, module_
               "VALUES (?, ?, ?, ?, ?, ?)", (module_id, name.strip(), description.strip(), notes_dir, index_dir, _now()))
     conn.commit()
     conn.close()
-    os.makedirs(os.path.join(PROJECT_ROOT, notes_dir), exist_ok=True)
+    os.makedirs(_abs(notes_dir), exist_ok=True)
     set_module_topics(module_id, topics or [])
     return module_id
 
@@ -260,8 +271,8 @@ def get_module(module_id: str):
 def _module_row(r) -> dict:
     return {
         "module_id": r[0], "name": r[1], "description": r[2] or "",
-        "notes_dir": os.path.join(PROJECT_ROOT, r[3]),
-        "index_dir": os.path.join(PROJECT_ROOT, r[4]),
+        "notes_dir": _abs(r[3]),
+        "index_dir": _abs(r[4]),
         "created_at": r[5],
     }
 
