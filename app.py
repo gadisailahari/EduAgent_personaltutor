@@ -394,7 +394,7 @@ if user_input:
                 response = result.get("response") or "Something went wrong. Please try again."
                 quiz_data = result.get("quiz_data")
             except Exception as e:
-                response, quiz_data = f"⚠️ I hit an error: `{e}`. Check your GROQ_API_KEY and internet connection.", None
+                response, quiz_data = f"⚠️ I hit an error: `{e}`. Check your API key (ANTHROPIC_API_KEY or GROQ_API_KEY) and internet connection.", None
         if quiz_data and quiz_data.get("questions"):
             import time
             ss.quiz = {**quiz_data, "module_id": active_id, "nonce": int(time.time())}

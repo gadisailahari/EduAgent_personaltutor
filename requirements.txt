@@ -1,6 +1,7 @@
 # CPU-only PyTorch (much smaller; no GPU needed for the notes-search model)
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch
+anthropic
 groq
 langchain
 langchain-core

@@ -19,7 +19,7 @@ A personal AI tutor that **you name**, that learns from **your own study materia
 python -m venv venv
 venv\Scripts\activate          # Windows  (macOS/Linux: source venv/bin/activate)
 pip install -r requirements.txt
-copy .env.example .env          # macOS/Linux: cp .env.example .env  -> then paste your GROQ_API_KEY
+copy .env.example .env          # macOS/Linux: cp .env.example .env  -> then paste your ANTHROPIC_API_KEY
 streamlit run app.py
 ```
 
@@ -27,13 +27,23 @@ Open http://localhost:8501, name your tutor, then go to **🗂️ My modules →
 
 The first time you add notes, the embedding model (`all-MiniLM-L6-v2`, ~90 MB) downloads once.
 
+## Which AI does it use?
+
+- **Claude (recommended):** set `ANTHROPIC_API_KEY` (create one at https://platform.claude.com/, pay as you go).
+  Explanations, quizzes and feedback use **Claude Sonnet 5.5**; quick behind-the-scenes checks
+  (what you're asking for, which topic, safety) use the faster, cheaper **Claude Haiku 5.5**.
+  Change them with `CLAUDE_MODEL` / `CLAUDE_FAST_MODEL`.
+- **Groq (free tier):** set only `GROQ_API_KEY`.
+
+If both keys are set, Claude is used unless you set `LLM_PROVIDER=groq`.
+
 ## Deploy on Railway
 
 The repo includes a `Dockerfile`, which Railway detects automatically.
 
 1. On https://railway.com: **New Project → Deploy from GitHub repo →** pick this repo.
 2. In the service's **Variables** tab, add:
-   - `GROQ_API_KEY`: your Groq key
+   - `ANTHROPIC_API_KEY`: your Claude API key (or `GROQ_API_KEY` to use Groq instead)
    - `APP_PASSWORD`: a password so only you can open your tutor
 3. Add a **Volume** (right-click the project canvas → Volume), attach it to the service, mount path `/data`.
    Your database and uploaded notes are stored there, so they survive restarts and redeploys
@@ -64,7 +74,7 @@ Every message first passes a safety check, then a coordinator classifies it (`EX
 
 ## Technology Stack
 
-Python · Streamlit · LangGraph · Groq (Llama 3.3 70B) · FAISS · Sentence Transformers · SQLite · SymPy · Wikipedia API · pypdf · python-docx
+Python · Streamlit · LangGraph · Claude API (Sonnet 5.5 + Haiku 5.5) or Groq · FAISS · Sentence Transformers · SQLite · SymPy · Wikipedia API · pypdf · python-docx
 
 ## Project Structure
 
@@ -81,7 +91,7 @@ rag/                     note loading (pdf/docx/md/txt), embeddings, per-module 
 safety/guard.py          cheating / harm filter
 tools/                   SymPy and Wikipedia
 course_map.py            roadmap logic (next topic, completion)
-llm.py                   one place for the Groq client + tutor persona
+llm.py                   AI provider (Claude or Groq) + tutor persona
 app.py                   Streamlit app
 build_index.py           re-index notes from the command line
 quick_test.py            offline checks

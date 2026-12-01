@@ -1,8 +1,14 @@
 """
-Shared LLM helper.
+Shared LLM helper. Every agent calls `chat()`, so the AI provider is set in one place.
 
-All agents call `chat()` instead of creating their own Groq client, so the model
-and API key are configured in one place (.env: GROQ_API_KEY, optional GROQ_MODEL).
+Provider (chosen automatically from your .env / Railway variables):
+  - Claude (Anthropic)  if ANTHROPIC_API_KEY is set   <- recommended
+  - Groq                if only GROQ_API_KEY is set
+  Force one with LLM_PROVIDER=claude or LLM_PROVIDER=groq.
+
+Claude models (override with env vars):
+  CLAUDE_MODEL       main tutoring model    (default: claude-sonnet-5-5)
+  CLAUDE_FAST_MODEL  quick checks: intent, topic matching, safety (default: claude-haiku-5-5)
 """
 import os
 import json
@@ -10,30 +16,81 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
-_client = None
+
+def _provider() -> str:
+    forced = os.environ.get("LLM_PROVIDER", "").strip().lower()
+    if forced in ("claude", "anthropic"):
+        return "claude"
+    if forced == "groq":
+        return "groq"
+    return "claude" if os.environ.get("ANTHROPIC_API_KEY") else "groq"
+
+
+PROVIDER = _provider()
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
+CLAUDE_FAST_MODEL = os.environ.get("CLAUDE_FAST_MODEL", "claude-haiku-5-5")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+MODEL = CLAUDE_MODEL if PROVIDER == "claude" else GROQ_MODEL
+
+_clients = {}
 
 
 def get_client():
-    global _client
-    if _client is None:
-        from groq import Groq
-        _client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
-    return _client
+    if PROVIDER not in _clients:
+        if PROVIDER == "claude":
+            import anthropic
+            _clients[PROVIDER] = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
+        else:
+            from groq import Groq
+            _clients[PROVIDER] = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+    return _clients[PROVIDER]
 
 
-def chat(prompt: str, max_tokens: int = 700, temperature: float = 0.7, system: str = None) -> str:
-    """Send one prompt to the LLM and return the text reply."""
+def _thinking_off(model: str):
+    """Tutor replies don't need up-front thinking; turning it off keeps them fast and cheap.
+    Thinking tokens would otherwise count against max_tokens."""
+    if "haiku" in model:
+        return {"type": "disabled"}
+    if "sonnet-5" in model:
+        return {"type": "between_tools"}  # Sonnet 5.x rejects "disabled"
+    return None
+
+
+def _claude_chat(prompt: str, max_tokens: int, system: str, fast: bool) -> str:
+    import anthropic
+    model = CLAUDE_FAST_MODEL if fast else CLAUDE_MODEL
+    extra = {"output_config": {"effort": "low" if fast else "medium"}}
+    thinking = _thinking_off(model)
+    if thinking:
+        extra["thinking"] = thinking
+    kwargs = dict(model=model, max_tokens=max(max_tokens, 16),
+                  messages=[{"role": "user", "content": prompt}])
+    if system:
+        kwargs["system"] = system
+    # temperature is deliberately not sent: the latest Claude models reject non-default values.
+    try:
+        msg = get_client().messages.create(**kwargs, extra_body=extra)
+    except anthropic.BadRequestError:
+        # e.g. a custom CLAUDE_MODEL that doesn't accept these thinking/effort settings
+        msg = get_client().messages.create(**kwargs)
+    return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
+
+
+def chat(prompt: str, max_tokens: int = 700, temperature: float = 0.7, system: str = None,
+         fast: bool = None) -> str:
+    """Send one prompt to the LLM and return the text reply.
+    fast=True uses the quick model (Claude only); by default short replies (<=50 tokens) are 'fast'."""
+    if fast is None:
+        fast = max_tokens <= 50
+    if PROVIDER == "claude":
+        return _claude_chat(prompt, max_tokens, system, fast)
+
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
     response = get_client().chat.completions.create(
-        model=MODEL,
-        messages=messages,
-        max_tokens=max_tokens,
-        temperature=temperature,
-    )
+        model=GROQ_MODEL, messages=messages, max_tokens=max_tokens, temperature=temperature)
     return (response.choices[0].message.content or "").strip()
 
 
