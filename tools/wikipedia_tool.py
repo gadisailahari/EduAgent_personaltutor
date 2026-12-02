@@ -1,6 +1,7 @@
 
 def search_wikipedia(topic: str) -> str:
     try:
+        import wikipediaapi  # imported here so a missing package can't crash the app
         wiki = wikipediaapi.Wikipedia(
             language='en',
             user_agent='EduAgent/1.0 (educational-tutor-project)'

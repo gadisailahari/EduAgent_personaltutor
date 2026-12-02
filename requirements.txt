@@ -3,7 +3,6 @@
 torch
 anthropic
 groq
-langchain
 langchain-core
 langchain-text-splitters
 langgraph
