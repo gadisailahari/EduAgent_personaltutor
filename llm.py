@@ -115,11 +115,10 @@ def parse_json(text: str):
         raise
 
 
-def persona_intro() -> str:
-    """'You are <name>, ...' line built from the user's tutor settings."""
-    from memory.long_term_db import get_tutor_settings
-    s = get_tutor_settings()
-    line = f"You are {s['tutor_name']}, a personal study tutor."
-    if s.get("teaching_style"):
-        line += f" Your teaching style: {s['teaching_style']}."
-    return line
+def persona_intro(module_id: str = None) -> str:
+    """'You are <teacher>, ...' line for the module's chosen teacher."""
+    from memory.long_term_db import get_module
+    from teachers import get_teacher, DEFAULT_TEACHER
+    module = get_module(module_id) if module_id else None
+    t = get_teacher(module["teacher_id"] if module else DEFAULT_TEACHER)
+    return f"You are {t['name']}, a personal study tutor. Your teaching style: {t['style']}."

@@ -17,5 +17,6 @@ RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTr
 
 COPY . .
 
-# Railway sets $PORT; default to 8501 when running locally
-CMD streamlit run app.py --server.port=${PORT:-8501} --server.address=0.0.0.0 --server.headless=true
+# Set up the database (Postgres if DATABASE_URL is set, else SQLite), then start the app.
+# Railway sets $PORT; default to 8501 when running locally.
+CMD python -c "from memory.long_term_db import init_db, USE_POSTGRES; init_db(); print('Database ready:', 'Postgres' if USE_POSTGRES else 'SQLite')" && streamlit run app.py --server.port=${PORT:-8501} --server.address=0.0.0.0 --server.headless=true

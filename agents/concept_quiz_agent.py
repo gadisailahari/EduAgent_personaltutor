@@ -66,7 +66,7 @@ def explain_concept(message: str, student_profile: dict, chat_history: str,
     weak = student_profile.get("weak_topics", [])
     weak_note = f"The learner has struggled with: {', '.join(weak)}. Be extra clear if related." if weak else ""
 
-    prompt = f"""{persona_intro()}
+    prompt = f"""{persona_intro(module_id)}
 
 {module_overview(module_id)}
 Learner level: {level}
@@ -129,7 +129,7 @@ def generate_quiz(topic: str, student_profile: dict, module_id: str = None, num_
     rag_context, has_notes = _notes_context(topic, module_id, top_k=5)
     recent_mistakes = [a for a in student_profile.get("recent_quiz_attempts", []) if a.get("topic") == topic]
 
-    prompt = f"""{persona_intro()} You are writing a practice quiz.
+    prompt = f"""{persona_intro(module_id)} You are writing a practice quiz.
 
 {module_overview(module_id)}
 Quiz topic: {topic}
@@ -172,7 +172,7 @@ def solve_problem(message: str, student_profile: dict, chat_history: str, module
 
     rag_context, _ = _notes_context(message, module_id, top_k=2)
 
-    prompt = f"""{persona_intro()} You are walking the learner through a problem.
+    prompt = f"""{persona_intro(module_id)} You are walking the learner through a problem.
 
 {module_overview(module_id)}
 Learner level: {student_profile.get("level", "beginner")}

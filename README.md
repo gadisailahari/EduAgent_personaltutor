@@ -4,7 +4,7 @@ A personal AI tutor that **you name**, that learns from **your own study materia
 
 ## What's new in this version
 
-- **Name your tutor.** On first launch you pick its name (e.g. "Sage") and describe how you like to be taught. Change it any time under ⚙️ Tutor settings.
+- **Pick a teacher for each module.** Choose from Ms. Mia (friendly & simple), Professor Ada (structured), Socrates (asks you questions), Coach Max (practice-heavy) or Dr. Kai (exam-focused). Switch any time in My modules.
 - **Add any module you want to learn.** Chemistry, Spanish, machine learning, a certification exam... Each module has:
   - **Your notes**: upload PDF, Word (.docx), Markdown or text files, or paste notes. The tutor explains and quizzes from *your* material and tells you which file an idea came from.
   - **A roadmap**: type topics in study order, or let the tutor draft one from your notes. Prerequisites are written as `topic <- prerequisite, prerequisite`.
@@ -23,7 +23,7 @@ copy .env.example .env          # macOS/Linux: cp .env.example .env  -> then pas
 streamlit run app.py
 ```
 
-Open http://localhost:8501, name your tutor, then go to **🗂️ My modules → Add a new module**.
+Open http://localhost:8501, enter your name, then click **➕ Add a module** in the sidebar.
 
 The first time you add notes, the embedding model (`all-MiniLM-L6-v2`, ~90 MB) downloads once.
 
@@ -45,10 +45,12 @@ The repo includes a `Dockerfile`, which Railway detects automatically.
 2. In the service's **Variables** tab, add:
    - `ANTHROPIC_API_KEY`: your Claude API key (or `GROQ_API_KEY` to use Groq instead)
    - `APP_PASSWORD`: a password so only you can open your tutor
-3. Add a **Volume** (right-click the project canvas → Volume), attach it to the service, mount path `/data`.
-   Your database and uploaded notes are stored there, so they survive restarts and redeploys
+3. Add a **Postgres** database to the project and set `DATABASE_URL` on the tutor service to `${{Postgres.DATABASE_URL}}`.
+   Your modules and progress are stored there, and you can browse the tables in Railway's Data tab.
+4. Add a **Volume** (right-click the project canvas → Volume), attach it to the service, mount path `/data`.
+   Uploaded note files and their search indexes are stored there, so they survive redeploys
    (the app finds the volume via `RAILWAY_VOLUME_MOUNT_PATH`).
-4. **Settings → Networking → Generate Domain** to get your public URL.
+5. **Settings → Networking → Generate Domain** to get your public URL.
 
 The first build takes a few minutes (it installs PyTorch CPU and downloads the embedding model).
 
@@ -56,7 +58,7 @@ The first build takes a few minutes (it installs PyTorch CPU and downloads the e
 
 | What | Where |
 |---|---|
-| Your tutor settings, modules, roadmaps, progress | `database/eduagent.db` (inside the Railway volume when deployed) |
+| Modules, roadmaps, teachers, progress, quiz history | **Postgres** when `DATABASE_URL` is set (Railway), otherwise `database/eduagent.db` |
 | Notes you upload for a module | `my_modules/<module-id>/notes/` |
 | Each module's search index | `my_modules/<module-id>/index/` |
 | Sample "Python Fundamentals" module | `knowledge_base/notes/` (delete the module in the app if you don't want it) |
@@ -85,7 +87,8 @@ agents/
   feedback_agent.py      quiz marking, progress notes
   module_builder.py      note uploads, indexing, roadmap parsing / AI drafting
 graph/workflow.py        LangGraph routing
-memory/long_term_db.py   SQLite: tutor settings, modules, roadmaps, per-module progress
+memory/long_term_db.py   Postgres or SQLite: modules, teachers, roadmaps, per-module progress
+teachers.py              the teacher personalities
 memory/short_term.py     recent chat context
 rag/                     note loading (pdf/docx/md/txt), embeddings, per-module search
 safety/guard.py          cheating / harm filter

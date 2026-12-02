@@ -109,7 +109,7 @@ Recent chat:
 Learner: {state['message']}"""
     try:
         response = chat(prompt, max_tokens=400, temperature=0.7,
-                        system=persona_intro() + " Keep replies brief and steer gently back to studying.")
+                        system=persona_intro(state.get('module_id')) + " Keep replies brief and steer gently back to studying.")
     except Exception as e:
         response = f"Sorry, I couldn't reach the language model: {e}"
     return {**state, "response": response}

@@ -16,3 +16,4 @@ sympy
 wikipedia-api
 python-dotenv
 numpy
+psycopg[binary]

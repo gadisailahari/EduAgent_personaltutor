@@ -1,11 +1,14 @@
 """
-Long-term memory (SQLite).
+Long-term memory.
+
+Uses Postgres when DATABASE_URL is set (e.g. a Railway Postgres service), otherwise a
+local SQLite file (database/eduagent.db). The same tables are used in both.
 
 Tables
 ------
 students         learner name, level, currently active module
-tutor_settings   your tutor's name and teaching style (key/value)
-modules          each study module you add (name, description, where its notes live)
+tutor_settings   app settings such as quiz length (key/value)
+modules          each study module you add (name, description, teacher, where its notes live)
 module_topics    the ordered roadmap of topics for a module, with prerequisites
 module_progress  per learner + module: weak / strong / completed topics, last topic
 quiz_attempts    every quiz result (now tagged with module_id)
@@ -24,6 +27,8 @@ DATA_ROOT = os.path.abspath(os.environ.get("EDUAGENT_DATA_DIR")
                             or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
                             or PROJECT_ROOT)
 DB_PATH = os.path.join(DATA_ROOT, "database", "eduagent.db")
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
 
 def _abs(rel_path: str) -> str:
@@ -32,8 +37,8 @@ def _abs(rel_path: str) -> str:
     return os.path.join(root, rel_path)
 
 DEFAULT_SETTINGS = {
-    "tutor_name": "EduAgent",
-    "teaching_style": "friendly, patient, explains with simple examples and analogies",
+    "app_name": "EduAgent",
+    "quiz_length": "5",
 }
 
 DEFAULT_MODULE_ID = "python-fundamentals"
@@ -43,10 +48,34 @@ def _now() -> str:
     return datetime.now().isoformat()
 
 
+class _Conn:
+    """Tiny wrapper so the same code runs on SQLite and Postgres (converts ? placeholders)."""
+
+    def __init__(self):
+        if USE_POSTGRES:
+            import psycopg
+            self._c = psycopg.connect(DATABASE_URL)
+        else:
+            os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+            self._c = sqlite3.connect(DB_PATH)
+
+    def execute(self, sql, params=()):
+        if USE_POSTGRES:
+            sql = sql.replace("?", "%s")
+        return self._c.execute(sql, params)
+
+    def cursor(self):
+        return self
+
+    def commit(self):
+        self._c.commit()
+
+    def close(self):
+        self._c.close()
+
+
 def _connect():
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    return _Conn()
 
 
 def normalize_topic(text) -> str:
@@ -67,7 +96,6 @@ def slugify(name: str) -> str:
 # Schema
 # --------------------------------------------------------------------------
 def init_db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     conn = _connect()
     c = conn.cursor()
 
@@ -90,14 +118,14 @@ def init_db():
         notes_dir TEXT NOT NULL,
         index_dir TEXT NOT NULL,
         created_at TEXT)""")
+    _add_column(c, "modules", "teacher_id", "TEXT DEFAULT 'mia'")
 
     c.execute("""CREATE TABLE IF NOT EXISTS module_topics (
         module_id TEXT NOT NULL,
         position INTEGER NOT NULL,
         topic TEXT NOT NULL,
         prerequisites TEXT DEFAULT '[]',
-        PRIMARY KEY (module_id, topic),
-        FOREIGN KEY (module_id) REFERENCES modules(module_id) ON DELETE CASCADE)""")
+        PRIMARY KEY (module_id, topic))""")
 
     c.execute("""CREATE TABLE IF NOT EXISTS module_progress (
         student_id TEXT NOT NULL,
@@ -109,8 +137,8 @@ def init_db():
         last_updated TEXT,
         PRIMARY KEY (student_id, module_id))""")
 
-    c.execute("""CREATE TABLE IF NOT EXISTS quiz_attempts (
-        attempt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    c.execute(f"""CREATE TABLE IF NOT EXISTS quiz_attempts (
+        attempt_id {"SERIAL PRIMARY KEY" if USE_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"},
         student_id TEXT,
         topic TEXT,
         score INTEGER,
@@ -119,8 +147,8 @@ def init_db():
         timestamp TEXT)""")
     _add_column(c, "quiz_attempts", "module_id", f"TEXT DEFAULT '{DEFAULT_MODULE_ID}'")
 
-    c.execute("""CREATE TABLE IF NOT EXISTS sessions (
-        session_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    c.execute(f"""CREATE TABLE IF NOT EXISTS sessions (
+        session_id {"SERIAL PRIMARY KEY" if USE_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"},
         student_id TEXT,
         topic TEXT,
         summary TEXT,
@@ -135,6 +163,9 @@ def init_db():
 
 
 def _add_column(cursor, table, column, decl):
+    if USE_POSTGRES:
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {decl}")
+        return
     try:
         cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
     except sqlite3.OperationalError:
@@ -146,7 +177,7 @@ def _seed_defaults():
     conn = _connect()
     c = conn.cursor()
     for k, v in DEFAULT_SETTINGS.items():
-        c.execute("INSERT OR IGNORE INTO tutor_settings (key, value) VALUES (?, ?)", (k, v))
+        c.execute("INSERT INTO tutor_settings (key, value) VALUES (?, ?) ON CONFLICT DO NOTHING", (k, v))
     seeded = c.execute("SELECT value FROM tutor_settings WHERE key='seeded_sample_module'").fetchone()
     conn.commit()
     conn.close()
@@ -165,7 +196,9 @@ def _seed_defaults():
 
 
 def _migrate_legacy_profiles():
-    """Copy rows from the old single-course learning_profile table into module_progress."""
+    """Copy rows from the old single-course learning_profile table into module_progress (SQLite only)."""
+    if USE_POSTGRES:
+        return
     conn = _connect()
     c = conn.cursor()
     has_legacy = c.execute(
@@ -175,9 +208,9 @@ def _migrate_legacy_profiles():
                             COALESCE(completed_topics,'[]'), last_topic, last_updated
                             FROM learning_profile""").fetchall()
         for r in rows:
-            c.execute("""INSERT OR IGNORE INTO module_progress
+            c.execute("""INSERT INTO module_progress
                 (student_id, module_id, weak_topics, strong_topics, completed_topics, last_topic, last_updated)
-                VALUES (?, ?, ?, ?, ?, ?, ?)""", (r[0], DEFAULT_MODULE_ID, r[1], r[2], r[3], r[4], r[5]))
+                VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING""", (r[0], DEFAULT_MODULE_ID, r[1], r[2], r[3], r[4], r[5]))
         c.execute("ALTER TABLE learning_profile RENAME TO learning_profile_legacy")
         conn.commit()
     conn.close()
@@ -197,7 +230,8 @@ def get_tutor_settings() -> dict:
 
 def set_tutor_setting(key: str, value: str):
     conn = _connect()
-    conn.execute("INSERT OR REPLACE INTO tutor_settings (key, value) VALUES (?, ?)", (key, value))
+    conn.execute("INSERT INTO tutor_settings (key, value) VALUES (?, ?) "
+                 "ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))
     conn.commit()
     conn.close()
 
@@ -206,7 +240,7 @@ def set_tutor_setting(key: str, value: str):
 # Modules
 # --------------------------------------------------------------------------
 def create_module(name: str, description: str = "", topics: list = None, module_id: str = None,
-                  notes_dir: str = None, index_dir: str = None) -> str:
+                  notes_dir: str = None, index_dir: str = None, teacher_id: str = "mia") -> str:
     """
     topics: list of {"topic": str, "prerequisites": [str, ...]} in study order
             (plain strings are accepted too).
@@ -221,8 +255,9 @@ def create_module(name: str, description: str = "", topics: list = None, module_
             module_id, n = f"{base}-{n}", n + 1
     notes_dir = notes_dir or f"my_modules/{module_id}/notes"
     index_dir = index_dir or f"my_modules/{module_id}/index"
-    c.execute("INSERT INTO modules (module_id, name, description, notes_dir, index_dir, created_at) "
-              "VALUES (?, ?, ?, ?, ?, ?)", (module_id, name.strip(), description.strip(), notes_dir, index_dir, _now()))
+    c.execute("INSERT INTO modules (module_id, name, description, notes_dir, index_dir, created_at, teacher_id) "
+              "VALUES (?, ?, ?, ?, ?, ?, ?)",
+              (module_id, name.strip(), (description or "").strip(), notes_dir, index_dir, _now(), teacher_id))
     conn.commit()
     conn.close()
     os.makedirs(_abs(notes_dir), exist_ok=True)
@@ -230,8 +265,10 @@ def create_module(name: str, description: str = "", topics: list = None, module_
     return module_id
 
 
-def update_module(module_id: str, name: str = None, description: str = None):
+def update_module(module_id: str, name: str = None, description: str = None, teacher_id: str = None):
     conn = _connect()
+    if teacher_id is not None:
+        conn.execute("UPDATE modules SET teacher_id=? WHERE module_id=?", (teacher_id, module_id))
     if name is not None:
         conn.execute("UPDATE modules SET name=? WHERE module_id=?", (name.strip(), module_id))
     if description is not None:
@@ -252,7 +289,7 @@ def delete_module(module_id: str):
 
 def list_modules() -> list:
     conn = _connect()
-    rows = conn.execute("SELECT module_id, name, description, notes_dir, index_dir, created_at "
+    rows = conn.execute("SELECT module_id, name, description, notes_dir, index_dir, created_at, teacher_id "
                         "FROM modules ORDER BY created_at").fetchall()
     conn.close()
     return [_module_row(r) for r in rows]
@@ -262,7 +299,7 @@ def get_module(module_id: str):
     if not module_id:
         return None
     conn = _connect()
-    r = conn.execute("SELECT module_id, name, description, notes_dir, index_dir, created_at "
+    r = conn.execute("SELECT module_id, name, description, notes_dir, index_dir, created_at, teacher_id "
                      "FROM modules WHERE module_id=?", (module_id,)).fetchone()
     conn.close()
     return _module_row(r) if r else None
@@ -274,6 +311,7 @@ def _module_row(r) -> dict:
         "notes_dir": _abs(r[3]),
         "index_dir": _abs(r[4]),
         "created_at": r[5],
+        "teacher_id": r[6] or "mia",
     }
 
 
@@ -356,7 +394,8 @@ def _ensure_progress_row(student_id: str, module_id: str):
     if not module_id:
         return
     conn = _connect()
-    conn.execute("INSERT OR IGNORE INTO module_progress (student_id, module_id, last_updated) VALUES (?, ?, ?)",
+    conn.execute("INSERT INTO module_progress (student_id, module_id, last_updated) VALUES (?, ?, ?) "
+                 "ON CONFLICT DO NOTHING",
                  (student_id, module_id, _now()))
     conn.commit()
     conn.close()

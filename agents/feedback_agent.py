@@ -16,13 +16,13 @@ def _is_correct(student_answer: str, correct_answer: str) -> bool:
     return len(a) > 1 and len(b) > 1 and a[:2] == b[:2] and a[1] in ".)"
 
 
-def _batch_feedback(topic: str, items: list) -> list:
+def _batch_feedback(topic: str, items: list, module_id: str = None) -> list:
     """One LLM call for all questions. Falls back to the stored explanation."""
     listing = "\n\n".join(
         f"Q{i+1}: {it['question']}\nLearner answered: {it['student']}\nCorrect: {it['correct_answer']}\n"
         f"Result: {'CORRECT' if it['correct'] else 'WRONG'}\nExplanation: {it['explanation']}"
         for i, it in enumerate(items))
-    prompt = f"""{persona_intro()}
+    prompt = f"""{persona_intro(module_id)}
 The learner just took a quiz on "{topic}". Give feedback for each question (2-3 sentences each).
 - Correct: confirm briefly and reinforce the key idea.
 - Wrong: say what was off, explain the right idea plainly, and encourage them.
@@ -50,7 +50,7 @@ def evaluate_quiz_results(student_id: str, module_id: str, topic: str, questions
         items.append({"question": q.get("question", ""), "student": ans, "correct_answer": q.get("answer", ""),
                       "explanation": q.get("explanation", ""), "correct": ok})
 
-    feedback = _batch_feedback(topic, items) if items else []
+    feedback = _batch_feedback(topic, items, module_id) if items else []
     save_quiz_attempt(student_id, module_id, topic, score, len(questions), mistakes)
 
     if questions:
@@ -77,7 +77,7 @@ def generate_progress_report(student_id: str, module_id: str = None) -> str:
         return "No learning data yet. Start a session to track your progress!"
     module = get_module(profile.get("module_id"))
     summary = get_course_summary(profile.get("module_id"), profile["completed_topics"], profile["weak_topics"])
-    prompt = f"""{persona_intro()} Write a short, personal progress note for {profile.get('name', 'the learner')}.
+    prompt = f"""{persona_intro(profile.get('module_id'))} Write a short, personal progress note for {profile.get('name', 'the learner')}.
 
 Module: {module['name'] if module else 'none'}
 Completion: {summary['completion_percent']}% ({summary['completed_count']}/{summary['total_topics']} topics passed with 70%+)

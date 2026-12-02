@@ -30,15 +30,20 @@ def check(name, fn):
 def t_db():
     db.init_db()
     assert db.get_module(db.DEFAULT_MODULE_ID), "sample module not seeded"
-    db.set_tutor_setting("tutor_name", "Sage")
-    assert db.get_tutor_settings()["tutor_name"] == "Sage"
+    db.set_tutor_setting("quiz_length", "7")
+    db.set_tutor_setting("quiz_length", "8")  # upsert
+    assert db.get_tutor_settings()["quiz_length"] == "8"
 
 
 def t_modules():
     from agents.module_builder import parse_topics_text
     from course_map import get_recommended_next_topic, get_course_completion_percent
     topics = parse_topics_text("1. Cells\n- Membranes <- cells\nPhotosynthesis <- cells, membranes, bogus")
-    mid = db.create_module("Biology 101", "pass the final", topics)
+    mid = db.create_module("Biology 101", "pass the final", topics, teacher_id="kai")
+    assert db.get_module(mid)["teacher_id"] == "kai"
+    db.update_module(mid, teacher_id="ada")
+    from llm import persona_intro
+    assert "Professor Ada" in persona_intro(mid)
     db.get_or_create_student("me", "Me")
     db.set_active_module("me", mid)
     assert get_recommended_next_topic(mid, []) == "cells"
