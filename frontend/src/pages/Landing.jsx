@@ -37,7 +37,7 @@ const FAQ = [
 ];
 
 export default function Landing({ session }) {
-  const cta = session?.learner ? "Open my modules" : "Start learning";
+  const cta = session?.user ? "Open my modules" : "Get started";
   return (
     <div className="landing">
       <nav className="lnav">
@@ -45,7 +45,7 @@ export default function Landing({ session }) {
         <div className="lnav-links">
           <a href="#how">How it works</a><a href="#features">Features</a><a href="#teachers">Teachers</a><a href="#faq">FAQ</a>
         </div>
-        <a className="btn primary" href={href("/app")}>{cta}</a>
+        <div className="row">{!session?.user && <a className="btn ghost" href={href("/login")}>Log in</a>}<a className="btn primary" href={href(session?.user ? "/app" : "/signup")}>{cta}</a></div>
       </nav>
 
       <header className="hero">
@@ -63,7 +63,7 @@ export default function Landing({ session }) {
           <p className="lead">Upload your lectures, slides or homework. EduAgent's teachers explain them step by step,
             out loud, drawing as they go. Ask questions whenever you're stuck.</p>
           <div className="row wrap">
-            <a className="btn primary lg" href={href("/app")}>{cta} →</a>
+            <a className="btn primary lg" href={href(session?.user ? "/app" : "/signup")}>{cta} →</a>
             <a className="btn ghost lg" href="#how">See how it works</a>
           </div>
           <p className="muted small">Works with any subject: maths, sciences, languages, history, coding, nursing…</p>
@@ -109,7 +109,7 @@ export default function Landing({ session }) {
 
       <section className="final-cta">
         <h2>Stop rereading. Start understanding.</h2>
-        <a className="btn primary lg" href={href("/app")}>{cta} →</a>
+        <a className="btn primary lg" href={href(session?.user ? "/app" : "/signup")}>{cta} →</a>
       </section>
 
       <footer className="lfoot"><span className="logo-mark">🖍️</span>Edu<b>Agent</b> · personal study tutor · powered by Claude</footer>

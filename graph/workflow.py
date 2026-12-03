@@ -4,7 +4,7 @@ from agents.coordinator import classify_intent, resolve_topic
 from agents.concept_quiz_agent import explain_concept, generate_quiz, solve_problem, clean_topic
 from agents.feedback_agent import generate_progress_report
 from agents.module_builder import module_overview
-from memory.long_term_db import get_learner_profile, get_tutor_settings
+from memory.long_term_db import get_learner_profile, get_student
 from safety.guard import is_safe
 from course_map import get_off_topic_redirect_message, get_course_summary, get_recommended_next_topic
 from llm import chat, persona_intro
@@ -65,10 +65,7 @@ def quiz_node(state: AgentState) -> AgentState:
     if not topic:
         return {**state, "response": "Which topic should I quiz you on?", "quiz_data": None}
 
-    try:
-        n = int(get_tutor_settings().get("quiz_length", 5))
-    except ValueError:
-        n = 5
+    n = int((get_student(state["student_id"]) or {}).get("quiz_length", 5))
     quiz_data = generate_quiz(topic, profile, module_id, num_questions=n)
     if quiz_data.get("questions"):
         response = (f"Here's a {len(quiz_data['questions'])}-question quiz on **{quiz_data['topic']}**. "

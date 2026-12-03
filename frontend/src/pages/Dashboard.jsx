@@ -10,7 +10,7 @@ export default function Dashboard({ session, teachers }) {
   const [error, setError] = useState("");
   const [wizard, setWizard] = useState(false);
   useEffect(() => { api.modules().then((r) => setMods(r.modules)).catch((e) => setError(e.message)); }, []);
-  const name = session.learner?.name?.split(" ")[0];
+  const name = session.user?.name?.split(" ")[0];
 
   return (
     <div className="page">

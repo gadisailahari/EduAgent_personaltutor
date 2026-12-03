@@ -56,7 +56,8 @@ Open http://localhost:8000. While editing the front end, run `npm run watch` in 
 | Variable | What it does |
 |---|---|
 | `ANTHROPIC_API_KEY` | Claude key. Required for lessons, photos and quizzes. |
-| `APP_PASSWORD` | Password screen. Set it whenever the site is online. |
+| `SIGNUP_CODE` | Invite code needed to create an account (the old `APP_PASSWORD` also works as the code). |
+| `OPEN_SIGNUPS` | `true` lets anyone sign up without a code. Only turn on once usage limits exist. |
 | `DATABASE_URL` | Postgres connection (Railway sets it via `${{Postgres.DATABASE_URL}}`). Without it: local SQLite file. |
 | `CLAUDE_MODEL` / `CLAUDE_FAST_MODEL` | Override models (defaults: `claude-sonnet-5-5`, `claude-haiku-5-5`). |
 | `GROQ_API_KEY` | Alternative AI (no photo reading). |
@@ -65,7 +66,7 @@ Open http://localhost:8000. While editing the front end, run `npm run watch` in 
 
 The project **eduagent-tutor** has a **tutor** service (this repo, built from the `Dockerfile`, redeploys on every
 push to `main`), a **Postgres** service, and a volume at `/data` for uploaded files and search indexes.
-Add `ANTHROPIC_API_KEY` and `APP_PASSWORD` under **tutor → Variables**.
+Add `ANTHROPIC_API_KEY` and `SIGNUP_CODE` under **tutor → Variables**.
 
 ## Notes and limits
 
@@ -74,7 +75,8 @@ Add `ANTHROPIC_API_KEY` and `APP_PASSWORD` under **tutor → Variables**.
 - **Google Docs** must be shared as "Anyone with the link can view".
 - **Voice** uses the browser's built-in voices: best in Chrome, Edge and Safari. If a browser can't speak, the
   lesson continues with subtitles.
-- Single learner per deployment (it's your personal tutor).
+- **Accounts:** each person signs up with email and password; modules, uploads and progress are private to them.
+  The first account becomes the admin and inherits any data created before accounts existed.
 
 ## Tests
 

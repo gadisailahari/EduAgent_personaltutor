@@ -14,7 +14,7 @@ async function request(method, url, body, isForm = false) {
   catch { throw new ApiError("Can't reach the server. Check your connection.", 0); }
   let data = {};
   try { data = await res.json(); } catch { /* empty body */ }
-  if (res.status === 401 && !url.endsWith("/login")) window.dispatchEvent(new Event("eduagent:signin"));
+  if (res.status === 401 && !url.includes("/api/auth/")) window.dispatchEvent(new Event("eduagent:signin"));
   if (!res.ok) throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
   return data;
 }
@@ -23,12 +23,13 @@ const m = (id) => `/api/modules/${encodeURIComponent(id)}`;
 
 export const api = {
   session: () => request("GET", "/api/session"),
-  login: (password) => request("POST", "/api/login", { password }),
-  logout: () => request("POST", "/api/logout"),
-  saveLearner: (name, level) => request("POST", "/api/learner", { name, level }),
+  signup: (d) => request("POST", "/api/auth/signup", d),
+  login: (email, password) => request("POST", "/api/auth/login", { email, password }),
+  logout: () => request("POST", "/api/auth/logout"),
+  me: () => request("GET", "/api/me"),
+  updateMe: (d) => request("PATCH", "/api/me", d),
+  deleteAccount: (password) => request("DELETE", "/api/me", { password }),
   teachers: () => request("GET", "/api/teachers"),
-  settings: () => request("GET", "/api/settings"),
-  saveSettings: (s) => request("POST", "/api/settings", s),
   modules: () => request("GET", "/api/modules"),
   createModule: (d) => request("POST", "/api/modules", d),
   module: (id) => request("GET", m(id)),

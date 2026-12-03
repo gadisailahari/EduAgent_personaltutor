@@ -72,6 +72,21 @@ def t_safety():
     assert rule_check("write my essay on WW2")[0] is False
 
 
+def t_accounts():
+    from memory import accounts as A
+    u = A.create_user("Test", "Test@Example.com", "password1")
+    assert u["is_admin"] and A.authenticate("test@example.com", "password1")
+    assert A.authenticate("test@example.com", "wrong") is None
+    tok = A.create_session(u["user_id"])
+    assert A.user_for_session(tok)["email"] == "test@example.com"
+    A.end_session(tok)
+    assert A.user_for_session(tok) is None
+    other = A.create_user("Other", "other@example.com", "password2")
+    mine = db.create_module("Private", owner_id=u["user_id"])
+    assert [m["module_id"] for m in db.list_modules(owner_id=other["user_id"])] == []
+    assert db.get_module(mine)["owner_id"] == u["user_id"]
+
+
 def t_memory():
     from memory.short_term import ShortTermMemory
     m = ShortTermMemory(5)
@@ -85,7 +100,7 @@ def t_sympy():
 
 
 for name, fn in [("Database & settings", t_db), ("Modules & roadmap", t_modules), ("Note loading", t_notes),
-                 ("Safety rules", t_safety), ("Short-term memory", t_memory), ("SymPy", t_sympy)]:
+                 ("Safety rules", t_safety), ("Accounts & privacy", t_accounts), ("Short-term memory", t_memory), ("SymPy", t_sympy)]:
     check(name, fn)
 
 print(f"\n{sum(results)}/{len(results)} passed")

@@ -106,6 +106,7 @@ def init_db():
         preferred_style TEXT DEFAULT 'simple',
         created_at TEXT)""")
     _add_column(c, "students", "active_module", "TEXT")
+    _add_column(c, "students", "quiz_length", "INTEGER DEFAULT 5")
 
     c.execute("""CREATE TABLE IF NOT EXISTS tutor_settings (
         key TEXT PRIMARY KEY,
@@ -119,6 +120,7 @@ def init_db():
         index_dir TEXT NOT NULL,
         created_at TEXT)""")
     _add_column(c, "modules", "teacher_id", "TEXT DEFAULT 'mia'")
+    _add_column(c, "modules", "owner_id", "TEXT")
 
     c.execute("""CREATE TABLE IF NOT EXISTS module_topics (
         module_id TEXT NOT NULL,
@@ -160,6 +162,8 @@ def init_db():
 
     _seed_defaults()
     _migrate_legacy_profiles()
+    from memory.accounts import init_accounts
+    init_accounts()
 
 
 def _add_column(cursor, table, column, decl):
@@ -240,7 +244,7 @@ def set_tutor_setting(key: str, value: str):
 # Modules
 # --------------------------------------------------------------------------
 def create_module(name: str, description: str = "", topics: list = None, module_id: str = None,
-                  notes_dir: str = None, index_dir: str = None, teacher_id: str = "mia") -> str:
+                  notes_dir: str = None, index_dir: str = None, teacher_id: str = "mia", owner_id: str = None) -> str:
     """
     topics: list of {"topic": str, "prerequisites": [str, ...]} in study order
             (plain strings are accepted too).
@@ -250,14 +254,17 @@ def create_module(name: str, description: str = "", topics: list = None, module_
     c = conn.cursor()
     if not module_id:
         base = slugify(name)
+        if owner_id:  # accounts: add a random suffix so module ids can't be guessed
+            import secrets
+            base = f"{base[:40]}-{secrets.token_hex(3)}"
         module_id, n = base, 2
         while c.execute("SELECT 1 FROM modules WHERE module_id=?", (module_id,)).fetchone():
             module_id, n = f"{base}-{n}", n + 1
     notes_dir = notes_dir or f"my_modules/{module_id}/notes"
     index_dir = index_dir or f"my_modules/{module_id}/index"
-    c.execute("INSERT INTO modules (module_id, name, description, notes_dir, index_dir, created_at, teacher_id) "
-              "VALUES (?, ?, ?, ?, ?, ?, ?)",
-              (module_id, name.strip(), (description or "").strip(), notes_dir, index_dir, _now(), teacher_id))
+    c.execute("INSERT INTO modules (module_id, name, description, notes_dir, index_dir, created_at, teacher_id, owner_id) "
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+              (module_id, name.strip(), (description or "").strip(), notes_dir, index_dir, _now(), teacher_id, owner_id))
     conn.commit()
     conn.close()
     os.makedirs(_abs(notes_dir), exist_ok=True)
@@ -287,10 +294,12 @@ def delete_module(module_id: str):
     conn.close()
 
 
-def list_modules() -> list:
+def list_modules(owner_id: str = None) -> list:
+    """All modules, or only those owned by owner_id."""
     conn = _connect()
-    rows = conn.execute("SELECT module_id, name, description, notes_dir, index_dir, created_at, teacher_id "
-                        "FROM modules ORDER BY created_at").fetchall()
+    sql = "SELECT module_id, name, description, notes_dir, index_dir, created_at, teacher_id, owner_id FROM modules"
+    rows = (conn.execute(sql + " WHERE owner_id=? ORDER BY created_at", (owner_id,)) if owner_id
+            else conn.execute(sql + " ORDER BY created_at")).fetchall()
     conn.close()
     return [_module_row(r) for r in rows]
 
@@ -299,7 +308,7 @@ def get_module(module_id: str):
     if not module_id:
         return None
     conn = _connect()
-    r = conn.execute("SELECT module_id, name, description, notes_dir, index_dir, created_at, teacher_id "
+    r = conn.execute("SELECT module_id, name, description, notes_dir, index_dir, created_at, teacher_id, owner_id "
                      "FROM modules WHERE module_id=?", (module_id,)).fetchone()
     conn.close()
     return _module_row(r) if r else None
@@ -312,6 +321,7 @@ def _module_row(r) -> dict:
         "index_dir": _abs(r[4]),
         "created_at": r[5],
         "teacher_id": r[6] or "mia",
+        "owner_id": r[7],
     }
 
 
@@ -368,6 +378,23 @@ def get_or_create_student(student_id: str, name: str = "Student"):
 def rename_student(student_id: str, name: str):
     conn = _connect()
     conn.execute("UPDATE students SET name=? WHERE student_id=?", (name.strip(), student_id))
+    conn.commit()
+    conn.close()
+
+
+def get_student(student_id: str) -> dict:
+    conn = _connect()
+    r = conn.execute("SELECT name, level, quiz_length, active_module FROM students WHERE student_id=?",
+                     (student_id,)).fetchone()
+    conn.close()
+    if not r:
+        return {}
+    return {"name": r[0], "level": r[1] or "beginner", "quiz_length": int(r[2] or 5), "active_module": r[3]}
+
+
+def set_student_quiz_length(student_id: str, n: int):
+    conn = _connect()
+    conn.execute("UPDATE students SET quiz_length=? WHERE student_id=?", (max(3, min(int(n), 10)), student_id))
     conn.commit()
     conn.close()
 
