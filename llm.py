@@ -94,6 +94,32 @@ def chat(prompt: str, max_tokens: int = 700, temperature: float = 0.7, system: s
     return (response.choices[0].message.content or "").strip()
 
 
+def image_to_text(image_bytes: bytes, media_type: str, instruction: str, max_tokens: int = 3000) -> str:
+    """Read a photo/screenshot with Claude's vision (Claude only)."""
+    if PROVIDER != "claude":
+        raise RuntimeError("Reading photos needs a Claude key (ANTHROPIC_API_KEY).")
+    import base64
+    import anthropic
+    content = [
+        {"type": "image", "source": {"type": "base64", "media_type": media_type,
+                                     "data": base64.standard_b64encode(image_bytes).decode()}},
+        {"type": "text", "text": instruction},
+    ]
+    kwargs = dict(model=CLAUDE_MODEL, max_tokens=max_tokens, messages=[{"role": "user", "content": content}])
+    extra = {"output_config": {"effort": "medium"}}
+    if _thinking_off(CLAUDE_MODEL):
+        extra["thinking"] = _thinking_off(CLAUDE_MODEL)
+    try:
+        msg = get_client().messages.create(**kwargs, extra_body=extra)
+    except anthropic.BadRequestError:
+        msg = get_client().messages.create(**kwargs)
+    return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
+
+
+def ai_ready() -> bool:
+    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("GROQ_API_KEY"))
+
+
 def parse_json(text: str):
     """Pull a JSON value out of an LLM reply that may be wrapped in ``` fences or prose."""
     content = text.strip()

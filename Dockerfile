@@ -1,4 +1,12 @@
-# Container for Railway (or any Docker host).
+# ---- 1. Build the React front end ----
+FROM node:22-slim AS web
+WORKDIR /web
+COPY frontend/package.json ./
+RUN npm install --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# ---- 2. Python API that also serves the built front end ----
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -16,7 +24,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
 
 COPY . .
+COPY --from=web /web/dist ./frontend/dist
 
-# Set up the database (Postgres if DATABASE_URL is set, else SQLite), then start the app.
-# Railway sets $PORT; default to 8501 when running locally.
-CMD python -c "from memory.long_term_db import init_db, USE_POSTGRES; init_db(); print('Database ready:', 'Postgres' if USE_POSTGRES else 'SQLite')" && streamlit run app.py --server.port=${PORT:-8501} --server.address=0.0.0.0 --server.headless=true
+# Railway sets $PORT; default 8000 locally
+CMD uvicorn server:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips="*"

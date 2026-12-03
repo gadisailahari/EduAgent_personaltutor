@@ -1,0 +1,53 @@
+// Small wrapper around fetch for the EduAgent API.
+export class ApiError extends Error {
+  constructor(message, status) { super(message); this.status = status; }
+}
+
+async function request(method, url, body, isForm = false) {
+  const opts = { method, credentials: "same-origin", headers: {} };
+  if (body !== undefined) {
+    if (isForm) opts.body = body;
+    else { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
+  }
+  let res;
+  try { res = await fetch(url, opts); }
+  catch { throw new ApiError("Can't reach the server. Check your connection.", 0); }
+  let data = {};
+  try { data = await res.json(); } catch { /* empty body */ }
+  if (res.status === 401 && !url.endsWith("/login")) window.dispatchEvent(new Event("eduagent:signin"));
+  if (!res.ok) throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  return data;
+}
+
+const m = (id) => `/api/modules/${encodeURIComponent(id)}`;
+
+export const api = {
+  session: () => request("GET", "/api/session"),
+  login: (password) => request("POST", "/api/login", { password }),
+  logout: () => request("POST", "/api/logout"),
+  saveLearner: (name, level) => request("POST", "/api/learner", { name, level }),
+  teachers: () => request("GET", "/api/teachers"),
+  settings: () => request("GET", "/api/settings"),
+  saveSettings: (s) => request("POST", "/api/settings", s),
+  modules: () => request("GET", "/api/modules"),
+  createModule: (d) => request("POST", "/api/modules", d),
+  module: (id) => request("GET", m(id)),
+  updateModule: (id, d) => request("PATCH", m(id), d),
+  deleteModule: (id) => request("DELETE", m(id)),
+  saveTopics: (id, text) => request("PUT", `${m(id)}/topics`, { text }),
+  draftTopics: (id) => request("POST", `${m(id)}/topics/draft`),
+  uploadNotes: (id, files) => {
+    const fd = new FormData();
+    [...files].forEach((f) => fd.append("files", f));
+    return request("POST", `${m(id)}/notes`, fd, true);
+  },
+  pasteNotes: (id, title, text) => request("POST", `${m(id)}/notes/text`, { title, text }),
+  linkNotes: (id, url) => request("POST", `${m(id)}/notes/link`, { url }),
+  deleteNote: (id, fname) => request("DELETE", `${m(id)}/notes/${encodeURIComponent(fname)}`),
+  lesson: (id, topic, req = "") => request("POST", `${m(id)}/lesson`, { topic, request: req }),
+  askLesson: (id, title, steps, question) => request("POST", `${m(id)}/lesson/ask`, { title, steps, question }),
+  quiz: (id, topic) => request("POST", `${m(id)}/quiz`, { topic }),
+  submitQuiz: (id, qid, answers) => request("POST", `${m(id)}/quiz/${qid}/submit`, { answers }),
+  chat: (id, message, history) => request("POST", `${m(id)}/chat`, { message, history }),
+  report: (id) => request("GET", `${m(id)}/report`),
+};

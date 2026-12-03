@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { api } from "../api.js";
+import { navigate, href } from "../router.js";
+import { Ring } from "./Dashboard.jsx";
+import NotesPanel from "../components/NotesPanel.jsx";
+import ChatPanel from "../components/ChatPanel.jsx";
+import TeacherPicker from "../components/TeacherPicker.jsx";
+import Rich from "../components/Rich.jsx";
+
+const TABS = [["learn", "🧑‍🏫 Learn"], ["material", "📚 Material"], ["chat", "💬 Chat"], ["roadmap", "🗺️ Roadmap"], ["settings", "⚙️ Settings"]];
+const STATUS = { passed: ["✅", "Passed"], review: ["⚠️", "Review"], next: ["👉", "Up next"], todo: ["⬜", ""] };
+
+export default function ModulePage({ id, tab = "learn", session, teachers }) {
+  const [mod, setMod] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => { setMod(null); api.module(id).then((r) => setMod(r.module)).catch((e) => setError(e.message)); }, [id]);
+  if (error) return <div className="page"><div className="status bad">{error}</div><a href={href("/app")}>← Back</a></div>;
+  if (!mod) return <div className="page"><div className="status"><span className="spinner" /> Loading…</div></div>;
+
+  return (
+    <div className="page">
+      <div className="mod-head">
+        <a className="crumb" href={href("/app")}>← My modules</a>
+        <div className="row between wrap">
+          <div className="row">
+            <span className="avatar xl">{mod.teacher.emoji}</span>
+            <div><h1>{mod.name}</h1><p className="muted">with <b>{mod.teacher.name}</b>{mod.description ? ` · ${mod.description}` : ""}</p></div>
+          </div>
+          <div className="row"><Ring pct={mod.completion} size={58} /><span className="muted small">{mod.topics_list.filter((t) => t.status === "passed").length}/{mod.topics} topics passed</span></div>
+        </div>
+        <div className="tabs">
+          {TABS.map(([k, label]) => <a key={k} className={tab === k ? "on" : ""} href={href(`/m/${id}/${k}`)}>{label}</a>)}
+        </div>
+      </div>
+      {tab === "learn" && <Learn mod={mod} session={session} />}
+      {tab === "material" && <NotesPanel module={mod} onChanged={setMod} />}
+      {tab === "chat" && <ChatPanel module={mod} onChanged={setMod} />}
+      {tab === "roadmap" && <Roadmap mod={mod} onChanged={setMod} aiReady={session.ai_ready} />}
+      {tab === "settings" && <Settings mod={mod} teachers={teachers} onChanged={setMod} />}
+    </div>
+  );
+}
+
+function Learn({ mod, session }) {
+  const [ask, setAsk] = useState("");
+  const [report, setReport] = useState(""); const [rBusy, setRBusy] = useState(false);
+  const lesson = (topic, q) => navigate(`/m/${mod.id}/lesson`, { topic, q });
+  const quiz = (topic) => navigate(`/m/${mod.id}/quiz`, { topic });
+  const next = mod.topics_list.find((t) => t.status === "next");
+
+  return (
+    <div className="learn">
+      <form className="card teach-any" onSubmit={(e) => { e.preventDefault(); ask.trim() && lesson("", ask.trim()); }}>
+        <label>🧑‍🏫 Teach me anything: a topic, a question, or paste a homework problem</label>
+        <div className="row">
+          <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={`e.g. "${mod.next_topic || "the main idea of chapter 2"}" or "solve 2x + 3 = 11"`} />
+          <button className="btn primary" disabled={!ask.trim() || !session.ai_ready}>Start lesson</button>
+        </div>
+      </form>
+
+      {next && (
+        <div className="card upnext">
+          <div><span className="eyebrow">Up next</span><h2>{next.topic}</h2>
+            {!!next.prerequisites.length && <p className="muted">Builds on: {next.prerequisites.join(", ")}</p>}</div>
+          <div className="row wrap">
+            <button className="btn primary" disabled={!session.ai_ready} onClick={() => lesson(next.topic)}>▶ Start whiteboard lesson</button>
+            <button className="btn" disabled={!session.ai_ready} onClick={() => quiz(next.topic)}>📝 Quiz me</button>
+          </div>
+        </div>
+      )}
+
+      <div className="learn-cols">
+        <div className="card">
+          <div className="row between"><h3>Roadmap</h3><a className="small" href={href(`/m/${mod.id}/roadmap`)}>Edit</a></div>
+          {!mod.topics_list.length && <p className="muted">No topics yet. <a href={href(`/m/${mod.id}/roadmap`)}>Add or draft a roadmap</a>, or use "Teach me anything" above.</p>}
+          <ol className="topic-list">
+            {mod.topics_list.map((t) => (
+              <li key={t.topic} className={t.status}>
+                <span className="t-icon">{STATUS[t.status][0]}</span>
+                <span className="t-name">{t.topic}{STATUS[t.status][1] && <em>{STATUS[t.status][1]}</em>}</span>
+                <span className="t-actions">
+                  <button className="btn sm" disabled={!session.ai_ready} onClick={() => lesson(t.topic)}>Teach</button>
+                  <button className="btn sm ghost" disabled={!session.ai_ready} onClick={() => quiz(t.topic)}>Quiz</button>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="side-col">
+          <div className="card">
+            <h3>Progress</h3>
+            {mod.weak.length ? <p>⚠️ Needs review: <b>{mod.weak.join(", ")}</b></p> : <p className="muted">No weak topics yet.</p>}
+            {!!mod.recent_quizzes.length && (
+              <ul className="recent">{mod.recent_quizzes.map((q, i) => <li key={i}><span>{q.topic}</span><b>{q.score}/{q.total}</b></li>)}</ul>
+            )}
+            <button className="btn sm" disabled={rBusy || !session.ai_ready} onClick={async () => {
+              setRBusy(true); try { setReport((await api.report(mod.id)).report); } catch (e) { setReport(e.message); } finally { setRBusy(false); }
+            }}>{rBusy ? "Writing…" : `💬 Note from ${mod.teacher.name}`}</button>
+            {report && <div className="report"><Rich text={report} /></div>}
+          </div>
+          <div className="card">
+            <h3>Material</h3>
+            <p className="muted">{mod.notes_list.length ? `${mod.notes_list.length} item(s) from your notes` : "No notes yet. Lessons use general knowledge."}</p>
+            <a className="btn sm" href={href(`/m/${mod.id}/material`)}>＋ Add material</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Roadmap({ mod, onChanged, aiReady }) {
+  const [text, setText] = useState(mod.topics_text); const [busy, setBusy] = useState(""); const [msg, setMsg] = useState("");
+  const run = async (label, fn) => { setBusy(label); setMsg(""); try { const r = await fn(); onChanged(r.module); setText(r.module.topics_text); setMsg("Saved ✓"); } catch (e) { setMsg(e.message); } finally { setBusy(""); } };
+  return (
+    <div className="card">
+      <h3>Roadmap</h3>
+      <p className="muted">One topic per line, in study order. Prerequisites: <code>topic &lt;- earlier topic, another topic</code>. Your teacher recommends the next topic whose prerequisites you've passed.</p>
+      <textarea rows={14} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="row wrap">
+        <button className="btn primary" disabled={!!busy} onClick={() => run("Saving…", () => api.saveTopics(mod.id, text))}>Save roadmap</button>
+        <button className="btn" disabled={!!busy || !aiReady} onClick={() => run("Drafting from your material…", () => api.draftTopics(mod.id))}>✨ Redraft from my material</button>
+        {busy && <span className="status"><span className="spinner" /> {busy}</span>}
+        {msg && !busy && <span className="muted">{msg}</span>}
+      </div>
+    </div>
+  );
+}
+
+function Settings({ mod, teachers, onChanged }) {
+  const [name, setName] = useState(mod.name); const [goal, setGoal] = useState(mod.description);
+  const [teacher, setTeacher] = useState(mod.teacher.id); const [msg, setMsg] = useState("");
+  return (
+    <div className="card">
+      <h3>Module settings</h3>
+      <label>Name</label><input value={name} onChange={(e) => setName(e.target.value)} />
+      <label>Goal</label><input value={goal} onChange={(e) => setGoal(e.target.value)} />
+      <label>Teacher</label><TeacherPicker teachers={teachers} value={teacher} onChange={setTeacher} />
+      <div className="row">
+        <button className="btn primary" onClick={async () => {
+          try { const r = await api.updateModule(mod.id, { name, description: goal, teacher_id: teacher }); onChanged(r.module); setMsg("Saved ✓"); }
+          catch (e) { setMsg(e.message); }
+        }}>Save</button>
+        {msg && <span className="muted">{msg}</span>}
+      </div>
+      <hr />
+      <h3 className="danger-title">Delete module</h3>
+      <p className="muted">Removes the module, its roadmap and progress.</p>
+      <button className="btn danger" onClick={async () => {
+        if (!confirm(`Delete "${mod.name}" and all its progress?`)) return;
+        await api.deleteModule(mod.id); navigate("/app");
+      }}>Delete {mod.name}</button>
+    </div>
+  );
+}

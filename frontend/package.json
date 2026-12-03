@@ -1,0 +1,20 @@
+{
+  "name": "eduagent-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch"
+  },
+  "dependencies": {
+    "dompurify": "3.4.14",
+    "katex": "0.16.47",
+    "marked": "18.0.10",
+    "mermaid": "11.16.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

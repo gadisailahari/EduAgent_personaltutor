@@ -365,6 +365,13 @@ def get_or_create_student(student_id: str, name: str = "Student"):
     return student_id
 
 
+def rename_student(student_id: str, name: str):
+    conn = _connect()
+    conn.execute("UPDATE students SET name=? WHERE student_id=?", (name.strip(), student_id))
+    conn.commit()
+    conn.close()
+
+
 def set_student_level(student_id: str, level: str):
     conn = _connect()
     conn.execute("UPDATE students SET level=? WHERE student_id=?", (level, student_id))

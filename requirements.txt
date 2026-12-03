@@ -6,7 +6,10 @@ groq
 langchain-core
 langchain-text-splitters
 langgraph
-streamlit
+starlette
+uvicorn[standard]
+python-multipart
+youtube-transcript-api>=1.0
 faiss-cpu
 sentence-transformers
 pypdf
