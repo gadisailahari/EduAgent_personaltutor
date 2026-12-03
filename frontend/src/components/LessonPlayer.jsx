@@ -1,4 +1,4 @@
-// Plays a whiteboard lesson: speaks each step, draws its board elements in time, lets the learner interrupt.
+// Plays a blackboard lesson: speaks each step, draws its board elements in time, lets the learner interrupt.
 import { useEffect, useRef, useState } from "react";
 import Board from "./Board.jsx";
 import { speak, stopSpeaking, estimateSeconds, speechSupported } from "../speech.js";

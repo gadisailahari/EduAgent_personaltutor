@@ -11,7 +11,7 @@ export function Login({ onDone }) {
         e.preventDefault(); setBusy(true); setErr("");
         try { await api.login(pw); onDone(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
       }}>
-        <a className="logo" href={href("/")}>🎓 EduAgent</a>
+        <a className="logo" href={href("/")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
         <h2>Welcome back</h2>
         <p className="muted">This tutor is private. Enter the password to continue.</p>
         <input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" />
@@ -30,7 +30,7 @@ export function Welcome({ onDone }) {
         e.preventDefault(); setErr("");
         try { await api.saveLearner(name, level); onDone(); } catch (x) { setErr(x.message); }
       }}>
-        <a className="logo" href={href("/")}>🎓 EduAgent</a>
+        <a className="logo" href={href("/")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
         <h2>Let's get you set up</h2>
         <label>What should your teachers call you?</label>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />

@@ -16,7 +16,7 @@ const DEMO = {
 };
 
 const FEATURES = [
-  ["🧑‍🏫", "Whiteboard lessons", "Your teacher builds a full lesson and draws it step by step: equations, diagrams, graphs, code and tables."],
+  ["🧑‍🏫", "Blackboard lessons", "Your teacher builds a full lesson and draws it step by step: equations, diagrams, graphs, code and tables."],
   ["🔊", "Teaches out loud", "Every step is spoken, with subtitles. Pause, rewind, change speed, or switch the voice off."],
   ["✋", "Interrupt any time", "Ask a question mid-lesson, or ask for another example or a different explanation. The board adds it on the spot."],
   ["📚", "Learns from your material", "PDFs, Word docs, photos of notes or homework, YouTube lectures and Google Docs."],
@@ -41,7 +41,7 @@ export default function Landing({ session }) {
   return (
     <div className="landing">
       <nav className="lnav">
-        <a className="logo" href={href("/")}>🎓 EduAgent</a>
+        <a className="logo" href={href("/")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
         <div className="lnav-links">
           <a href="#how">How it works</a><a href="#features">Features</a><a href="#teachers">Teachers</a><a href="#faq">FAQ</a>
         </div>
@@ -49,9 +49,17 @@ export default function Landing({ session }) {
       </nav>
 
       <header className="hero">
+        <div className="doodles" aria-hidden="true">
+          <span style={{ top: "2%", left: "24%", transform: "rotate(-4deg)" }}>a² + b² = c²</span>
+          <span style={{ top: "1%", left: "60%", transform: "rotate(5deg)" }}>∫ f(x) dx</span>
+          <span style={{ top: "47%", left: "45%", transform: "rotate(-10deg)", fontSize: "1.5rem" }}>→</span>
+          <span style={{ bottom: "3%", left: "4%", transform: "rotate(-6deg)" }}>E = mc²</span>
+          <span style={{ bottom: "4%", left: "40%", transform: "rotate(4deg)" }}>H₂O</span>
+          <span style={{ bottom: "2%", right: "6%", transform: "rotate(-5deg)" }}>π ≈ 3.14</span>
+        </div>
         <div className="hero-copy">
           <span className="eyebrow">Your personal AI teacher</span>
-          <h1>Your notes, <span className="marker">taught on a whiteboard.</span></h1>
+          <h1>Your notes,<br /><span className="chalk-hl">taught on a blackboard.</span></h1>
           <p className="lead">Upload your lectures, slides or homework. EduAgent's teachers explain them step by step,
             out loud, drawing as they go. Ask questions whenever you're stuck.</p>
           <div className="row wrap">
@@ -61,7 +69,7 @@ export default function Landing({ session }) {
           <p className="muted small">Works with any subject: maths, sciences, languages, history, coding, nursing…</p>
         </div>
         <div className="hero-demo">
-          <div className="demo-chrome"><i /><i /><i /><span>Live lesson · Ms. Mia</span></div>
+          <div className="demo-chrome"><span className="live-dot" />Live lesson · Ms. Mia</div>
           <LessonPlayer demo lesson={DEMO} teacher={{ emoji: "🌱", name: "Ms. Mia" }} />
         </div>
       </header>
@@ -70,7 +78,7 @@ export default function Landing({ session }) {
         <h2>How it works</h2>
         <div className="steps3">
           {[["1", "Add your material", "Drop in PDFs, photos of notes, a YouTube lecture, or just type a topic."],
-            ["2", "Your teacher builds a lesson", "It plans the topic, then teaches it on the whiteboard, out loud, one step at a time."],
+            ["2", "Your teacher builds a lesson", "It plans the topic, then teaches it on the blackboard, out loud, one chalk stroke at a time."],
             ["3", "Ask until it clicks", "Interrupt, ask for another example, then take a quiz to lock it in."]].map(([n, t, d]) => (
             <div key={n} className="card step3"><span className="num">{n}</span><h3>{t}</h3><p>{d}</p></div>
           ))}
@@ -104,7 +112,7 @@ export default function Landing({ session }) {
         <a className="btn primary lg" href={href("/app")}>{cta} →</a>
       </section>
 
-      <footer className="lfoot">🎓 EduAgent · personal study tutor · powered by Claude</footer>
+      <footer className="lfoot"><span className="logo-mark">🖍️</span>Edu<b>Agent</b> · personal study tutor · powered by Claude</footer>
     </div>
   );
 }

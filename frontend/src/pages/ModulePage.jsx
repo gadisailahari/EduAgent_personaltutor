@@ -63,7 +63,7 @@ function Learn({ mod, session }) {
           <div><span className="eyebrow">Up next</span><h2>{next.topic}</h2>
             {!!next.prerequisites.length && <p className="muted">Builds on: {next.prerequisites.join(", ")}</p>}</div>
           <div className="row wrap">
-            <button className="btn primary" disabled={!session.ai_ready} onClick={() => lesson(next.topic)}>▶ Start whiteboard lesson</button>
+            <button className="btn primary" disabled={!session.ai_ready} onClick={() => lesson(next.topic)}>▶ Start blackboard lesson</button>
             <button className="btn" disabled={!session.ai_ready} onClick={() => quiz(next.topic)}>📝 Quiz me</button>
           </div>
         </div>

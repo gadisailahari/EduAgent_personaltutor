@@ -4,7 +4,7 @@ Whiteboard lessons.
 Claude plans a lesson as a list of steps. Each step has:
   - "title": short heading for the step
   - "say":   what the teacher says out loud (plain spoken English, no symbols)
-  - "board": what gets drawn on the whiteboard during that step (a list of elements)
+  - "board": what gets drawn on the blackboard during that step (a list of elements)
 
 Board element types the front end knows how to draw:
   {"type": "heading", "text": "..."}
@@ -100,7 +100,7 @@ def _clean_steps(raw) -> list:
 
 
 def build_lesson(module_id: str, topic: str, student_id: str, request: str = "") -> dict:
-    """Plan a full whiteboard lesson on `topic` (or on the learner's own request, e.g. a homework problem)."""
+    """Plan a full blackboard lesson on `topic` (or on the learner's own request, e.g. a homework problem)."""
     profile = get_learner_profile(student_id, module_id)
     level = profile.get("level", "beginner")
     weak = profile.get("weak_topics", [])
@@ -113,7 +113,7 @@ def build_lesson(module_id: str, topic: str, student_id: str, request: str = "")
 Learner level: {level}
 {f"Topics the learner finds hard: {', '.join(weak)}" if weak else ""}
 
-You are teaching a live lesson on a whiteboard. You speak while you draw.
+You are teaching a live lesson on a blackboard. You speak while you draw.
 Lesson subject: {subject}
 
 The learner's own notes (teach FROM these when relevant; use their wording and examples):
@@ -149,12 +149,12 @@ Return ONLY JSON:
 
 
 def answer_in_lesson(module_id: str, lesson_title: str, steps_so_far: list, question: str) -> list:
-    """The learner interrupted. Reply with 1-3 extra whiteboard steps."""
+    """The learner interrupted. Reply with 1-3 extra blackboard steps."""
     recap = "\n".join(f"- {s.get('title', '')}: {s.get('say', '')[:200]}" for s in steps_so_far[-6:])
     notes = _notes_for(f"{lesson_title} {question}", module_id, top_k=3)
     prompt = f"""{persona_intro(module_id)}
 
-You are in the middle of a whiteboard lesson: "{lesson_title}".
+You are in the middle of a blackboard lesson: "{lesson_title}".
 What you've covered so far:
 {recap or "(just started)"}
 
@@ -163,7 +163,7 @@ Relevant notes:
 
 The learner interrupts: "{question}"
 
-Answer them on the whiteboard in 1 to 3 short steps (same format as the lesson), then hand back to the lesson.
+Answer them on the blackboard in 1 to 3 short steps (same format as the lesson), then hand back to the lesson.
 If they ask for another example, give a new worked example. If they ask you to explain differently, use a
 different angle or analogy than before. Keep "say" conversational with no symbols.
 

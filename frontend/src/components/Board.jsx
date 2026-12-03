@@ -1,4 +1,4 @@
-// The whiteboard: draws each lesson step's elements, revealing the current step's elements one by one.
+// The blackboard: draws each lesson step's elements, revealing the current step's elements one by one.
 import { useEffect, useRef } from "react";
 import Rich, { mathHtml } from "./Rich.jsx";
 import Graph from "./Graph.jsx";

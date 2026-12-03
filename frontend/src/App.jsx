@@ -47,7 +47,7 @@ function Shell({ session, onChanged, children }) {
   return (
     <div className="shell">
       <header className="topbar">
-        <a className="logo" href={href("/app")}>🎓 EduAgent</a>
+        <a className="logo" href={href("/app")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
         <div className="row">
           <a className="btn ghost sm" href={href("/app")}>My modules</a>
           <button className="btn ghost sm" onClick={() => setOpen(true)}>👤 {session.learner.name}</button>

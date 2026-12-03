@@ -22,7 +22,7 @@ export function compile(expr) {
   } catch { return null; }
 }
 
-const COLORS = ["#2457d6", "#d9342b", "#1b8a4b", "#8b3fd6"];
+const COLORS = ["#f6e27a", "#ff9db4", "#8fd3ff", "#9ff0c4"]; // chalk yellow, pink, blue, mint
 
 export default function Graph({ functions = [], x = [-5, 5] }) {
   const W = 520, H = 320, P = 34;

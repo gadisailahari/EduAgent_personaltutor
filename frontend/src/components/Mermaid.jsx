@@ -9,8 +9,12 @@ function getMermaid() {
       const m = mod.default;
       m.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base",
         fontFamily: "Caveat, 'Comic Sans MS', cursive",
-        themeVariables: { primaryColor: "#fff7d6", primaryBorderColor: "#2457d6", primaryTextColor: "#1d2433",
-          lineColor: "#2457d6", fontSize: "20px" } });
+        darkMode: true,
+        themeVariables: { background: "transparent", primaryColor: "#25443a", primaryBorderColor: "#f6e27a",
+          primaryTextColor: "#f4f1e6", secondaryColor: "#2b4a40", tertiaryColor: "#2b4a40", lineColor: "#f4f1e6",
+          textColor: "#f4f1e6", edgeLabelBackground: "#1f3a31", clusterBkg: "transparent", fontSize: "21px",
+          actorBkg: "#25443a", actorBorder: "#f6e27a", actorTextColor: "#f4f1e6", signalColor: "#f4f1e6", signalTextColor: "#f4f1e6",
+          noteBkgColor: "#3d3a1f", noteTextColor: "#f6e27a" } });
       return m;
     });
   }
