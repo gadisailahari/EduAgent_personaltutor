@@ -1,3 +1,4 @@
+import { prettyTopic } from "../topic.js";
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate, href } from "../router.js";
@@ -53,15 +54,15 @@ function Learn({ mod, session }) {
       <form className="card teach-any" onSubmit={(e) => { e.preventDefault(); ask.trim() && lesson("", ask.trim()); }}>
         <label>🧑‍🏫 Teach me anything: a topic, a question, or paste a homework problem</label>
         <div className="row">
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={`e.g. "${mod.next_topic || "the main idea of chapter 2"}" or "solve 2x + 3 = 11"`} />
+          <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={`e.g. "${mod.next_topic ? prettyTopic(mod.next_topic) : "the main idea of chapter 2"}" or "solve 2x + 3 = 11"`} />
           <button className="btn primary" disabled={!ask.trim() || !session.ai_ready}>Start lesson</button>
         </div>
       </form>
 
       {next && (
         <div className="card upnext">
-          <div><span className="eyebrow">Up next</span><h2>{next.topic}</h2>
-            {!!next.prerequisites.length && <p className="muted">Builds on: {next.prerequisites.join(", ")}</p>}</div>
+          <div><span className="eyebrow">Up next</span><h2>{prettyTopic(next.topic)}</h2>
+            {!!next.prerequisites.length && <p className="muted">Builds on: {next.prerequisites.map(prettyTopic).join(", ")}</p>}</div>
           <div className="row wrap">
             <button className="btn primary" disabled={!session.ai_ready} onClick={() => lesson(next.topic)}>▶ Start blackboard lesson</button>
             <button className="btn" disabled={!session.ai_ready} onClick={() => quiz(next.topic)}>📝 Quiz me</button>
@@ -77,7 +78,7 @@ function Learn({ mod, session }) {
             {mod.topics_list.map((t) => (
               <li key={t.topic} className={t.status}>
                 <span className="t-icon">{STATUS[t.status][0]}</span>
-                <span className="t-name">{t.topic}{STATUS[t.status][1] && <em>{STATUS[t.status][1]}</em>}</span>
+                <span className="t-name">{prettyTopic(t.topic)}{STATUS[t.status][1] && <em>{STATUS[t.status][1]}</em>}</span>
                 <span className="t-actions">
                   <button className="btn sm" disabled={!session.ai_ready} onClick={() => lesson(t.topic)}>Teach</button>
                   <button className="btn sm ghost" disabled={!session.ai_ready} onClick={() => quiz(t.topic)}>Quiz</button>
@@ -89,9 +90,9 @@ function Learn({ mod, session }) {
         <div className="side-col">
           <div className="card">
             <h3>Progress</h3>
-            {mod.weak.length ? <p>⚠️ Needs review: <b>{mod.weak.join(", ")}</b></p> : <p className="muted">No weak topics yet.</p>}
+            {mod.weak.length ? <p>⚠️ Needs review: <b>{mod.weak.map(prettyTopic).join(", ")}</b></p> : <p className="muted">No weak topics yet.</p>}
             {!!mod.recent_quizzes.length && (
-              <ul className="recent">{mod.recent_quizzes.map((q, i) => <li key={i}><span>{q.topic}</span><b>{q.score}/{q.total}</b></li>)}</ul>
+              <ul className="recent">{mod.recent_quizzes.map((q, i) => <li key={i}><span>{prettyTopic(q.topic)}</span><b>{q.score}/{q.total}</b></li>)}</ul>
             )}
             <button className="btn sm" disabled={rBusy || !session.ai_ready} onClick={async () => {
               setRBusy(true); try { setReport((await api.report(mod.id)).report); } catch (e) { setReport(e.message); } finally { setRBusy(false); }

@@ -1,3 +1,4 @@
+import { prettyTopic } from "../topic.js";
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate, href } from "../router.js";
@@ -17,7 +18,7 @@ export default function QuizPage({ id, topic }) {
     <div className="page narrow">
       <a className="crumb" href={href(`/m/${id}`)}>← Back to module</a>
       {error && <div className="card center-card"><p className="error-text">{error}</p><button className="btn" onClick={() => setAttempt((a) => a + 1)}>Try again</button></div>}
-      {!quiz && !error && <div className="card center-card"><span className="spinner" /><p>Writing a quiz on <b>{topic}</b> from your notes…</p></div>}
+      {!quiz && !error && <div className="card center-card"><span className="spinner" /><p>Writing a quiz on <b>{prettyTopic(topic)}</b> from your notes…</p></div>}
       {quiz && <QuizRunner moduleId={id} quiz={quiz}
         onLesson={() => navigate(`/m/${id}/lesson`, { topic })}
         onDone={(r, close) => { if (close) navigate(`/m/${id}`); }} />}

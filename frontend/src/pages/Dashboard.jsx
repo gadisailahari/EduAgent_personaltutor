@@ -1,3 +1,4 @@
+import { prettyTopic } from "../topic.js";
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate, href } from "../router.js";
@@ -27,7 +28,7 @@ export default function Dashboard({ session, teachers }) {
               <h3>{m.name}</h3>
               <p className="muted clamp">{m.description || `with ${m.teacher.name}`}</p>
               <div className="mod-meta"><span>{m.topics} topics</span><span>{m.notes} notes</span></div>
-              {m.next_topic && <div className="next">Next: <b>{m.next_topic}</b></div>}
+              {m.next_topic && <div className="next">Next: <b>{prettyTopic(m.next_topic)}</b></div>}
             </a>
           ))}
           <button className="card mod-card add" onClick={() => setWizard(true)}>

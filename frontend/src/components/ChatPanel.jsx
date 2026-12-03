@@ -1,3 +1,4 @@
+import { prettyTopic } from "../topic.js";
 // Free chat with the module's teacher (explain, solve, progress). Quizzes from chat open inline.
 import { useEffect, useRef, useState } from "react";
 import Rich from "./Rich.jsx";
@@ -39,7 +40,7 @@ export default function ChatPanel({ module, onChanged }) {
             <p>Ask <b>{t.name}</b> anything about <b>{module.name}</b>: explain a concept, solve a problem step by step,
               check your progress, or say "quiz me".</p>
             <div className="chips">
-              {["What should I study next?", "Show my progress", module.next_topic && `Explain ${module.next_topic}`]
+              {["What should I study next?", "Show my progress", module.next_topic && `Explain ${prettyTopic(module.next_topic)}`]
                 .filter(Boolean).map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
             </div>
           </div>

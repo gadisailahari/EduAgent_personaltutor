@@ -1,3 +1,4 @@
+import { prettyTopic } from "../topic.js";
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../router.js";
@@ -33,7 +34,7 @@ export default function LessonPage({ id, topic, q }) {
     <div className="page"><div className="card center-card preparing">
       <span className="avatar xl bounce">{teacher?.emoji || "🎓"}</span>
       <h2>{teacher ? `${teacher.name} is preparing your lesson` : "Preparing your lesson"}</h2>
-      <p className="muted">{topic || q}</p>
+      <p className="muted">{topic ? prettyTopic(topic) : q}</p>
       <div className="sketch"><i /><i /><i /><i /></div>
       <p className="muted small">{TIPS[tip]} This usually takes 20–40 seconds.</p>
     </div></div>

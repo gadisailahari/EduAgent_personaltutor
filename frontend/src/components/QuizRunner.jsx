@@ -1,3 +1,4 @@
+import { prettyTopic } from "../topic.js";
 // One-question-at-a-time quiz, then results with feedback.
 import { useState } from "react";
 import Rich from "./Rich.jsx";
@@ -30,8 +31,8 @@ export default function QuizRunner({ moduleId, quiz, onDone, onLesson }) {
           <div className="score-num">{result.score}/{result.total}</div>
           <div>
             <h3>{passed ? "🎉 Topic passed!" : "💪 Good effort, keep going"}</h3>
-            <p className="muted">{passed ? `"${quiz.topic}" is marked as passed on your roadmap.`
-              : `"${quiz.topic}" is marked for review. A quick lesson will help.`}</p>
+            <p className="muted">{passed ? `"${prettyTopic(quiz.topic)}" is marked as passed on your roadmap.`
+              : `"${prettyTopic(quiz.topic)}" is marked for review. A quick lesson will help.`}</p>
           </div>
         </div>
         <ol className="feedback-list">
@@ -54,7 +55,7 @@ export default function QuizRunner({ moduleId, quiz, onDone, onLesson }) {
   return (
     <div className="quiz card">
       <div className="quiz-head">
-        <span className="pill">📝 {quiz.topic}</span>
+        <span className="pill">📝 {prettyTopic(quiz.topic)}</span>
         <span className="muted">Question {i + 1} of {quiz.questions.length}</span>
       </div>
       <div className="progress-line thin"><div style={{ width: `${((i + 1) / quiz.questions.length) * 100}%` }} /></div>
