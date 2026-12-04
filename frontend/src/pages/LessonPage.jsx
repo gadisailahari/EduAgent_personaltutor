@@ -10,6 +10,7 @@ export default function LessonPage({ id, topic, q }) {
   const [mod, setMod] = useState(null);
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState("");
+  const [limited, setLimited] = useState(false);
   const [tip, setTip] = useState(0);
   const [attempt, setAttempt] = useState(0);
 
@@ -17,7 +18,7 @@ export default function LessonPage({ id, topic, q }) {
     let alive = true;
     setLesson(null); setError("");
     api.module(id).then((r) => alive && setMod(r.module)).catch(() => {});
-    api.lesson(id, topic || "", q || "").then((r) => alive && setLesson(r.lesson)).catch((e) => alive && setError(e.message));
+    api.lesson(id, topic || "", q || "").then((r) => alive && setLesson(r.lesson)).catch((e) => { if (alive) { setError(e.message); setLimited(e.status === 402); } });
     const t = setInterval(() => setTip((x) => (x + 1) % TIPS.length), 2600);
     return () => { alive = false; clearInterval(t); };
   }, [id, topic, q, attempt]);
@@ -25,8 +26,8 @@ export default function LessonPage({ id, topic, q }) {
   const teacher = mod?.teacher;
   if (error) return (
     <div className="page"><div className="card center-card">
-      <h2>Couldn't start the lesson</h2><p className="error-text">{error}</p>
-      <div className="row center"><button className="btn primary" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+      <h2>{limited ? "🔋 AI allowance reached" : "Couldn't start the lesson"}</h2><p className={limited ? "muted" : "error-text"}>{error}</p>
+      <div className="row center">{!limited && <button className="btn primary" onClick={() => setAttempt((a) => a + 1)}>Try again</button>}
         <button className="btn ghost" onClick={() => navigate(`/m/${id}`)}>Back</button></div>
     </div></div>
   );

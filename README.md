@@ -57,7 +57,16 @@ Open http://localhost:8000. While editing the front end, run `npm run watch` in 
 |---|---|
 | `ANTHROPIC_API_KEY` | Claude key. Required for lessons, photos and quizzes. |
 | `SIGNUP_CODE` | Invite code needed to create an account (the old `APP_PASSWORD` also works as the code). |
-| `OPEN_SIGNUPS` | `true` lets anyone sign up without a code. Only turn on once usage limits exist. |
+| `OPEN_SIGNUPS` | `true` lets anyone sign up without a code. |
+| `PLAN_FREE_USD` | Monthly AI allowance for Free users, in dollars of Claude cost (default `0.50`, about 8 lessons). |
+| `PLAN_PRO_USD` | Monthly AI allowance for Pro users (default `5.00`). Admins are unlimited. |
+| `DAILY_BUDGET_USD` | Safety cap on everyone's combined AI spend per day (default `10`). |
+| `BURST_LIMIT` | Max AI actions per person in 10 minutes (default `20`). |
+
+### Usage and limits
+Every Claude call is metered (tokens and dollar cost) per user and per feature in the `usage_events` table.
+When someone runs out, AI actions return a friendly "allowance reached" message (HTTP 402); their notes, progress and quiz
+submissions keep working. Admins see everyone's spend and can change plans at `#/admin`.
 | `DATABASE_URL` | Postgres connection (Railway sets it via `${{Postgres.DATABASE_URL}}`). Without it: local SQLite file. |
 | `CLAUDE_MODEL` / `CLAUDE_FAST_MODEL` | Override models (defaults: `claude-sonnet-5-5`, `claude-haiku-5-5`). |
 | `GROQ_API_KEY` | Alternative AI (no photo reading). |

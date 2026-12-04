@@ -12,6 +12,7 @@ Claude models (override with env vars):
 """
 import os
 import json
+import contextvars
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -33,6 +34,36 @@ GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 MODEL = CLAUDE_MODEL if PROVIDER == "claude" else GROQ_MODEL
 
 _clients = {}
+
+# Who/what the current AI call is for. Set by the server around each request (see tracked()).
+_usage_ctx = contextvars.ContextVar("eduagent_usage", default=(None, "other", None))
+
+
+def tracked(user_id, feature, fn, *args, **kwargs):
+    """Run fn with every AI call inside it billed to user_id under `feature`."""
+    import uuid
+    token = _usage_ctx.set((user_id, feature, uuid.uuid4().hex))   # one action id for all calls it makes
+    try:
+        return fn(*args, **kwargs)
+    finally:
+        _usage_ctx.reset(token)
+
+
+def _record(model, input_tokens, output_tokens, cache_write=0, cache_read=0):
+    try:
+        from memory import usage
+        user_id, feature, action_id = _usage_ctx.get()
+        usage.record(user_id, feature, model, input_tokens or 0, output_tokens or 0, cache_write or 0, cache_read or 0,
+                     action_id=action_id)
+    except Exception as e:      # metering must never break teaching
+        print(f"[usage] could not record: {e}", flush=True)
+
+
+def _record_claude(msg, model):
+    u = getattr(msg, "usage", None)
+    if u is not None:
+        _record(getattr(msg, "model", None) or model, getattr(u, "input_tokens", 0), getattr(u, "output_tokens", 0),
+                getattr(u, "cache_creation_input_tokens", 0) or 0, getattr(u, "cache_read_input_tokens", 0) or 0)
 
 
 def get_client():
@@ -73,6 +104,7 @@ def _claude_chat(prompt: str, max_tokens: int, system: str, fast: bool) -> str:
     except anthropic.BadRequestError:
         # e.g. a custom CLAUDE_MODEL that doesn't accept these thinking/effort settings
         msg = get_client().messages.create(**kwargs)
+    _record_claude(msg, model)
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
 
 
@@ -91,6 +123,9 @@ def chat(prompt: str, max_tokens: int = 700, temperature: float = 0.7, system: s
     messages.append({"role": "user", "content": prompt})
     response = get_client().chat.completions.create(
         model=GROQ_MODEL, messages=messages, max_tokens=max_tokens, temperature=temperature)
+    u = getattr(response, "usage", None)
+    if u is not None:
+        _record(GROQ_MODEL, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
     return (response.choices[0].message.content or "").strip()
 
 
@@ -113,6 +148,7 @@ def image_to_text(image_bytes: bytes, media_type: str, instruction: str, max_tok
         msg = get_client().messages.create(**kwargs, extra_body=extra)
     except anthropic.BadRequestError:
         msg = get_client().messages.create(**kwargs)
+    _record_claude(msg, CLAUDE_MODEL)
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
 
 

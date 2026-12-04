@@ -164,6 +164,8 @@ def init_db():
     _migrate_legacy_profiles()
     from memory.accounts import init_accounts
     init_accounts()
+    from memory.usage import init_usage
+    init_usage()
 
 
 def _add_column(cursor, table, column, decl):

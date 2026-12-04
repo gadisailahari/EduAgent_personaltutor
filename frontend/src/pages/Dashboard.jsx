@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { navigate, href } from "../router.js";
 import TeacherPicker from "../components/TeacherPicker.jsx";
 import NotesPanel from "../components/NotesPanel.jsx";
+import UsageMeter from "../components/UsageMeter.jsx";
 
 export default function Dashboard({ session, teachers }) {
   const [mods, setMods] = useState(null);
@@ -18,6 +19,7 @@ export default function Dashboard({ session, teachers }) {
         <div><h1>Hi {name} 👋</h1><p className="muted">What are we learning today?</p></div>
         <button className="btn primary" onClick={() => setWizard(true)}>＋ New module</button>
       </div>
+      <UsageMeter usage={session.user.usage} compact />
       {error && <div className="status bad">{error}</div>}
       {!mods && !error && <div className="status"><span className="spinner" /> Loading your modules…</div>}
       {mods && (

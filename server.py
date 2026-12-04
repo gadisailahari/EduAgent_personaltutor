@@ -34,8 +34,10 @@ from memory.long_term_db import (
     list_modules, get_module, create_module, update_module, delete_module, get_module_topics, set_module_topics,
     get_learner_profile, set_active_module, save_session, USE_POSTGRES,
 )
-from memory import accounts
+from memory import accounts, usage
 from memory.accounts import AccountError
+import plans
+from plans import LimitReached
 from course_map import get_course_summary
 from agents.module_builder import (
     save_note_files, save_pasted_notes, list_note_files, delete_note_file, rebuild_module_index,
@@ -114,6 +116,8 @@ def api(fn):
             return result if isinstance(result, Response) else JSONResponse(result)
         except (ApiError, AccountError) as e:
             return JSONResponse({"error": str(e)}, status_code=getattr(e, "status", 400))
+        except LimitReached as e:
+            return JSONResponse({"error": str(e), "limit": e.code}, status_code=402)
         except Exception as e:
             traceback.print_exc()
             return JSONResponse({"error": f"Something went wrong: {e}"}, status_code=500)
@@ -124,9 +128,17 @@ def _uid(request: Request) -> str:
     return request.state.user["user_id"]
 
 
-def _need_ai():
+def _need_ai(request: Request = None, enforce: bool = True):
+    """AI must be configured; if enforce, the user must also have allowance left (raises LimitReached)."""
     if not llm.ai_ready():
         raise ApiError("No AI key is set. Add ANTHROPIC_API_KEY in Railway → tutor → Variables.", 503)
+    if enforce and request is not None:
+        plans.check(request.state.user)
+
+
+async def _ai(request: Request, feature: str, fn, *args):
+    """Run an AI-using function in a worker thread, billing every model call to this user and feature."""
+    return await run_in_threadpool(llm.tracked, _uid(request), feature, fn, *args)
 
 
 def _module_or_404(module_id: str, user_id: str) -> dict:
@@ -170,7 +182,8 @@ def _module_detail(module_id: str, uid: str) -> dict:
 def _me(user: dict) -> dict:
     st = get_student(user["user_id"]) or {}
     return {"id": user["user_id"], "name": user["name"], "email": user["email"], "plan": user["plan"],
-            "is_admin": user["is_admin"], "level": st.get("level", "beginner"), "quiz_length": st.get("quiz_length", 5)}
+            "is_admin": user["is_admin"], "level": st.get("level", "beginner"), "quiz_length": st.get("quiz_length", 5),
+            "usage": plans.summary(user)}
 
 
 # ---------------------------------------------------------------- session & accounts
@@ -307,8 +320,8 @@ async def topics(request: Request):
 async def draft_topics(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     m = _module_or_404(mid, uid)
-    _need_ai()
-    roadmap = await run_in_threadpool(generate_roadmap, m["name"], m["description"], notes_excerpt(mid))
+    _need_ai(request)
+    roadmap = await _ai(request, "roadmap", generate_roadmap, m["name"], m["description"], notes_excerpt(mid))
     if not roadmap:
         raise ApiError("Couldn't draft a roadmap. Try again or type topics yourself.")
     set_module_topics(mid, roadmap)
@@ -342,8 +355,8 @@ async def upload_notes(request: Request):
             continue
         if ext in IMAGE_TYPES:
             try:
-                _need_ai()
-                text = await run_in_threadpool(photo_to_markdown, data, ext)
+                _need_ai(request)
+                text = await _ai(request, "photo", photo_to_markdown, data, ext)
                 saved.append(save_pasted_notes(mid, f"photo {os.path.splitext(name)[0]}", text))
             except Exception as e:
                 problems.append(f"{name}: {e}")
@@ -398,12 +411,12 @@ async def lesson(request: Request):
     from agents.lesson_agent import build_lesson
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
-    _need_ai()
     d = await _json(request)
     topic, req = str(d.get("topic", "")).strip(), str(d.get("request", "")).strip()
     if not topic and not req:
         raise ApiError("What should the lesson be about?")
-    lesson_data = await run_in_threadpool(build_lesson, mid, topic, uid, req)
+    _need_ai(request)
+    lesson_data = await _ai(request, "lesson", build_lesson, mid, topic, uid, req)
     save_session(uid, mid, lesson_data["topic"], f"Blackboard lesson: {lesson_data['title']}")
     return {"lesson": lesson_data}
 
@@ -413,12 +426,12 @@ async def lesson_ask(request: Request):
     from agents.lesson_agent import answer_in_lesson
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
-    _need_ai()
     d = await _json(request)
     q = str(d.get("question", "")).strip()
     if not q:
         raise ApiError("Type your question.")
-    steps = await run_in_threadpool(answer_in_lesson, mid, str(d.get("title", "")), d.get("steps", []) or [], q)
+    _need_ai(request)
+    steps = await _ai(request, "lesson_ask", answer_in_lesson, mid, str(d.get("title", "")), d.get("steps", []) or [], q)
     return {"steps": steps}
 
 
@@ -433,13 +446,13 @@ async def quiz(request: Request):
     from agents.concept_quiz_agent import generate_quiz
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
-    _need_ai()
     d = await _json(request)
     topic = str(d.get("topic", "")).strip()
     if not topic:
         raise ApiError("Pick a topic to be quizzed on.")
+    _need_ai(request)
     n = int(d.get("count") or (get_student(uid) or {}).get("quiz_length", 5))
-    q = await run_in_threadpool(generate_quiz, topic, get_learner_profile(uid, mid) or {}, mid, max(3, min(n, 10)))
+    q = await _ai(request, "quiz", generate_quiz, topic, get_learner_profile(uid, mid) or {}, mid, max(3, min(n, 10)))
     if not q.get("questions"):
         raise ApiError("Couldn't write a quiz just now. Try again.", 502)
     qid = uuid.uuid4().hex
@@ -458,7 +471,7 @@ async def quiz_submit(request: Request):
     answers = d.get("answers") or []
     if len(answers) != len(q["questions"]) or any(a is None for a in answers):
         raise ApiError("Answer every question first.")
-    r = await run_in_threadpool(evaluate_quiz_results, uid, mid, q["topic"], q["questions"], answers)
+    r = await _ai(request, "quiz_feedback", evaluate_quiz_results, uid, mid, q["topic"], q["questions"], answers)
     for item, qq in zip(r["feedback_items"], q["questions"]):
         item["explanation"] = qq.get("explanation", "")
     _quizzes.pop(qid, None)
@@ -470,18 +483,18 @@ async def quiz_submit(request: Request):
 async def chat(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
-    _need_ai()
     d = await _json(request)
     message = str(d.get("message", "")).strip()
     if not message:
         raise ApiError("Type a message.")
+    _need_ai(request)
     history = d.get("history") or []
     hist = "\n".join(f"{h.get('role', 'user')}: {str(h.get('content', ''))[:1500]}" for h in history[-10:])
     from graph.workflow import build_workflow
     wf = getattr(request.app.state, "workflow", None)
     if wf is None:
         wf = request.app.state.workflow = build_workflow()
-    result = await run_in_threadpool(wf.invoke, {
+    result = await _ai(request, "chat", wf.invoke, {
         "student_id": uid, "module_id": mid, "message": message, "chat_history": hist,
         "profile": get_learner_profile(uid, mid) or {}})
     out = {"response": result.get("response") or "Sorry, I couldn't answer that.", "intent": result.get("intent")}
@@ -498,9 +511,48 @@ async def report(request: Request):
     from agents.feedback_agent import generate_progress_report
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
-    _need_ai()
-    text = await run_in_threadpool(generate_progress_report, uid, mid)
+    _need_ai(request)
+    text = await _ai(request, "report", generate_progress_report, uid, mid)
     return {"report": text}
+
+
+# ---------------------------------------------------------------- usage & admin
+@api
+async def my_usage(request: Request):
+    return {"usage": plans.summary(request.state.user)}
+
+
+def _require_admin(request: Request):
+    if not request.state.user.get("is_admin"):
+        raise ApiError("Admins only.", 403)
+
+
+@api
+async def admin_users(request: Request):
+    _require_admin(request)
+    month = usage.all_users_month()
+    users = []
+    for u in accounts.list_users():
+        m = month.get(u["user_id"], {})
+        users.append({**u, "month_cost": m.get("cost", 0.0), "month_tokens": m.get("tokens", 0),
+                      "lessons": m.get("lessons", 0), "quizzes": m.get("quizzes", 0), "chats": m.get("chats", 0),
+                      "allowance": plans.allowance(u), "modules": len(list_modules(owner_id=u["user_id"]))})
+    return {"users": users, "plans": {k: {"name": v["name"], "monthly_usd": v["monthly_usd"]} for k, v in plans.PLANS.items()},
+            "today_spend": round(usage.today_spend_all(), 4), "daily_budget": plans.DAILY_BUDGET_USD,
+            "month_spend": round(sum(m.get("cost", 0) for m in month.values()), 4), "signup": _signup_mode()}
+
+
+@api
+async def admin_user(request: Request):
+    _require_admin(request)
+    d = await _json(request)
+    plan = d.get("plan")
+    if plan not in plans.PLANS:
+        raise ApiError("Unknown plan.")
+    if not accounts.get_user(request.path_params["uid"]):
+        raise ApiError("User not found.", 404)
+    accounts.set_plan(request.path_params["uid"], plan)
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- front end
@@ -516,7 +568,8 @@ async def lifespan(app):
     init_db()
     print(f"EduAgent ready · storage={'Postgres' if USE_POSTGRES else 'SQLite'} · "
           f"AI={llm.PROVIDER if llm.ai_ready() else 'NOT SET'} · accounts={accounts.count_users()} · "
-          f"signups={_signup_mode()}", flush=True)
+          f"signups={_signup_mode()} · daily cap=${plans.DAILY_BUDGET_USD:g} · "
+          f"free=${plans.PLANS['free']['monthly_usd']:g}/mo · pro=${plans.PLANS['pro']['monthly_usd']:g}/mo", flush=True)
     yield
 
 
@@ -528,6 +581,9 @@ routes = [
     Route("/api/auth/logout", logout, methods=["POST"]),
     Route("/api/me", me, methods=["GET", "PATCH", "DELETE"]),
     Route("/api/teachers", teachers),
+    Route("/api/usage", my_usage),
+    Route("/api/admin/users", admin_users),
+    Route("/api/admin/users/{uid}", admin_user, methods=["PATCH"]),
     Route("/api/modules", modules, methods=["GET", "POST"]),
     Route(M, module, methods=["GET", "PATCH", "DELETE"]),
     Route(M + "/topics", topics, methods=["PUT"]),

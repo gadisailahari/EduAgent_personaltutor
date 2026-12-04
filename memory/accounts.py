@@ -86,6 +86,20 @@ def count_users() -> int:
     return int(n)
 
 
+def list_users() -> list:
+    conn = _connect()
+    rows = conn.execute(f"SELECT {_COLS} FROM users ORDER BY created_at").fetchall()
+    conn.close()
+    return [_user_row(r) for r in rows]
+
+
+def set_plan(user_id: str, plan: str):
+    conn = _connect()
+    conn.execute("UPDATE users SET plan=? WHERE user_id=?", (plan, user_id))
+    conn.commit()
+    conn.close()
+
+
 def get_user(user_id: str):
     conn = _connect()
     r = conn.execute(f"SELECT {_COLS} FROM users WHERE user_id=?", (user_id,)).fetchone()
@@ -166,7 +180,7 @@ def delete_user(user_id: str):
     for m in list_modules(owner_id=user_id):
         delete_module(m["module_id"])
     conn = _connect()
-    for table, col in (("user_sessions", "user_id"), ("quiz_attempts", "student_id"), ("sessions", "student_id"),
+    for table, col in (("user_sessions", "user_id"), ("usage_events", "user_id"), ("quiz_attempts", "student_id"), ("sessions", "student_id"),
                        ("module_progress", "student_id"), ("students", "student_id"), ("users", "user_id")):
         conn.execute(f"DELETE FROM {table} WHERE {col}=?", (user_id,))
     conn.commit()

@@ -7,6 +7,8 @@ import Dashboard from "./pages/Dashboard.jsx";
 import ModulePage from "./pages/ModulePage.jsx";
 import LessonPage from "./pages/LessonPage.jsx";
 import QuizPage from "./pages/QuizPage.jsx";
+import AdminPage from "./pages/AdminPage.jsx";
+import UsageMeter from "./components/UsageMeter.jsx";
 
 export default function App() {
   const route = useRoute();
@@ -40,6 +42,7 @@ export default function App() {
   if (p0 === "m" && p1 && p2 === "lesson") content = <LessonPage key={route.query.topic + route.query.q} id={p1} topic={route.query.topic} q={route.query.q} />;
   else if (p0 === "m" && p1 && p2 === "quiz") content = <QuizPage key={route.query.topic} id={p1} topic={route.query.topic} />;
   else if (p0 === "m" && p1) content = <ModulePage id={p1} tab={p2 || "learn"} session={session} teachers={teachers} />;
+  else if (p0 === "admin" && session.user.is_admin) content = <AdminPage />;
   else content = <Dashboard session={session} teachers={teachers} />;
 
   return <Shell session={session} onChanged={load}>{content}</Shell>;
@@ -53,6 +56,7 @@ function Shell({ session, onChanged, children }) {
         <a className="logo" href={href("/app")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
         <div className="row">
           <a className="btn ghost sm" href={href("/app")}>My modules</a>
+          {session.user.is_admin && <a className="btn ghost sm" href={href("/admin")}>Admin</a>}
           <button className="btn ghost sm" onClick={() => setOpen(true)}>👤 {session.user.name}</button>
         </div>
       </header>
@@ -82,7 +86,8 @@ function AccountModal({ session, onClose, onChanged }) {
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal card">
         <div className="row between"><h2 style={{ margin: 0 }}>Your account</h2><button className="icon-btn" onClick={onClose} title="Close">✕</button></div>
-        <p className="muted small">{u.email} · {u.plan} plan{u.is_admin ? " · admin" : ""}</p>
+        <p className="muted small">{u.email}{u.is_admin ? " · admin" : ""}</p>
+        <UsageMeter usage={u.usage} />
         <div className="tabs" style={{ margin: "10px 0 6px" }}>
           {[["profile", "Profile"], ["password", "Password"], ["danger", "Delete account"]].map(([k, l]) =>
             <a key={k} className={tab === k ? "on" : ""} href="#" onClick={(e) => { e.preventDefault(); setTab(k); setMsg(null); }}>{l}</a>)}
