@@ -137,7 +137,13 @@ export default function LessonPlayer({ lesson, moduleId, teacher, onQuiz, onExit
         </div>
       </div>
 
-      {!demo && (
+      {!demo && lesson.mode === "notes" && (
+        <div className="ask-bar notes-mode">
+          <span>📄 Teaching straight from your documents (Free plan, no AI).</span>
+          <a className="btn sm" href="#/plans">⭐ Upgrade to ask questions mid-lesson</a>
+        </div>
+      )}
+      {!demo && lesson.mode !== "notes" && (
         <div className="ask-bar">
           <div className="chips">
             {QUICK.map((q) => <button key={q} className="chip" disabled={asking} onClick={() => ask(q)}>{q}</button>)}

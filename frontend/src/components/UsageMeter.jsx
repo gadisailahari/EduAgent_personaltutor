@@ -5,6 +5,14 @@ export function fmtDate(iso) {
 
 export default function UsageMeter({ usage, compact = false }) {
   if (!usage) return null;
+  if (usage.ai === false) return (
+    <div className={`usage ${compact ? "compact" : ""}`}>
+      <div className="usage-top">
+        <span><b>Free plan</b> · lessons and quizzes from your own documents (no AI)</span>
+        <a href="#/plans">⭐ Get AI teachers</a>
+      </div>
+    </div>
+  );
   const unlimited = usage.limit_usd == null;
   const pct = unlimited ? 0 : usage.percent;
   const tone = pct >= 100 ? "full" : pct >= 80 ? "high" : "";

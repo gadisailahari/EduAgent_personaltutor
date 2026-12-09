@@ -1,8 +1,12 @@
 """
 Plans and limits. All numbers can be changed with Railway variables, no code change needed.
 
-  PLAN_FREE_USD       monthly AI allowance on the Free plan  (default $0.50 ≈ 8 lessons)
-  PLAN_PRO_USD        monthly AI allowance on the Pro plan   (default $5.00 ≈ 80 lessons)
+  Free      teaches only from the learner's own documents. No AI, no tokens.
+  Plus      AI teaching with Mia                      PLAN_PLUS_USD     (default $1.25 of AI a month ≈ 20 lessons)
+  Pro       AI teaching with all 5 teachers           PLAN_PRO_USD      (default $3.00 ≈ 50 lessons)
+  Premium   all 5 teachers, the biggest allowance     PLAN_PREMIUM_USD  (default $7.00 ≈ 115 lessons)
+
+  Prices shown on the plans page: PRICE_PLUS / PRICE_PRO / PRICE_PREMIUM (default $4.99 / $9.99 / $19.99)
   DAILY_BUDGET_USD    safety cap on total AI spend per day, all users together (default $10)
   BURST_LIMIT         max AI actions per person in 10 minutes (default 20)
 
@@ -23,11 +27,28 @@ def _env_float(name, default):
         return default
 
 
+ALL_TEACHERS = None    # means "every teacher"
+
 PLANS = {
-    "free": {"name": "Free", "monthly_usd": _env_float("PLAN_FREE_USD", 0.50)},
-    "pro": {"name": "Pro", "monthly_usd": _env_float("PLAN_PRO_USD", 5.00)},
-    "unlimited": {"name": "Unlimited", "monthly_usd": None},
+    "free": {"name": "Free", "price": "$0", "monthly_usd": 0.0, "ai": False, "teachers": [],
+             "blurb": "Learn from your own documents",
+             "features": ["Lessons built straight from your notes, PDFs and docs", "Read aloud on the blackboard",
+                          "Fill-in-the-blank quizzes from your material", "Progress tracking", "No AI used"]},
+    "plus": {"name": "Plus", "price": os.environ.get("PRICE_PLUS", "$4.99"), "monthly_usd": _env_float("PLAN_PLUS_USD", 1.25),
+             "ai": True, "teachers": ["mia"], "blurb": "AI lessons with Mia",
+             "features": ["Everything in Free", "AI teacher: Mia (friendly)", "Ask questions mid-lesson",
+                          "Chat, AI quizzes and feedback", "Photo notes"]},
+    "pro": {"name": "Pro", "price": os.environ.get("PRICE_PRO", "$9.99"), "monthly_usd": _env_float("PLAN_PRO_USD", 3.00),
+            "ai": True, "teachers": ALL_TEACHERS, "blurb": "All 5 AI teachers",
+            "features": ["Everything in Plus", "All 5 teachers: Mia, Ada, Socrates, Max, Kai", "More lessons each month"]},
+    "premium": {"name": "Premium", "price": os.environ.get("PRICE_PREMIUM", "$19.99"),
+                "monthly_usd": _env_float("PLAN_PREMIUM_USD", 7.00), "ai": True, "teachers": ALL_TEACHERS,
+                "blurb": "All teachers, the most lessons",
+                "features": ["Everything in Pro", "The biggest monthly allowance", "Best for exam season"]},
+    "unlimited": {"name": "Unlimited", "price": "", "monthly_usd": None, "ai": True, "teachers": ALL_TEACHERS,
+                  "blurb": "Set by the admin", "features": [], "hidden": True},
 }
+PUBLIC_PLANS = ["free", "plus", "pro", "premium"]
 DAILY_BUDGET_USD = _env_float("DAILY_BUDGET_USD", 10.0)
 BURST_LIMIT = int(_env_float("BURST_LIMIT", 20))
 BURST_WINDOW = 600
@@ -42,22 +63,54 @@ class LimitReached(Exception):
         self.code = code
 
 
+def plan_of(user: dict) -> dict:
+    return PLANS.get(user.get("plan") or "free", PLANS["free"])
+
+
+def ai_allowed(user: dict) -> bool:
+    return bool(user.get("is_admin") or plan_of(user)["ai"])
+
+
+def teacher_allowed(user: dict, teacher_id: str) -> bool:
+    if user.get("is_admin"):
+        return True
+    t = plan_of(user)["teachers"]
+    return t is ALL_TEACHERS or teacher_id in t
+
+
+def cheapest_plan_for(teacher_id: str) -> str:
+    for k in ("plus", "pro", "premium"):
+        t = PLANS[k]["teachers"]
+        if t is ALL_TEACHERS or teacher_id in t:
+            return PLANS[k]["name"]
+    return "Pro"
+
+
+def public_plans() -> list:
+    return [{"id": k, **{f: PLANS[k][f] for f in ("name", "price", "ai", "blurb", "features")},
+             "teachers": PLANS[k]["teachers"], "lessons": int((PLANS[k]["monthly_usd"] or 0) / TYPICAL_LESSON_USD)}
+            for k in PUBLIC_PLANS]
+
+
 def allowance(user: dict):
     """Monthly allowance in USD, or None for unlimited."""
     if user.get("is_admin"):
         return None
-    return PLANS.get(user.get("plan") or "free", PLANS["free"])["monthly_usd"]
+    return plan_of(user)["monthly_usd"]
 
 
 def check(user: dict):
     """Raise LimitReached if this user may not start another AI action right now."""
     if usage.today_spend_all() >= DAILY_BUDGET_USD:
         raise LimitReached("EduAgent has reached today's AI limit. Please try again tomorrow.", "daily_cap")
+    if not ai_allowed(user):
+        raise LimitReached("The Free plan teaches from your documents without AI. AI teachers, chat and questions "
+                           "are part of Plus, Pro and Premium.", "upgrade")
     limit = allowance(user)
     if limit is not None and usage.month_spend(user["user_id"]) >= limit:
         nxt = usage.next_month_start()
         reset = f"{nxt:%B} {nxt.day}"
-        raise LimitReached(f"You've used this month's AI allowance on the {PLANS.get(user.get('plan'), PLANS['free'])['name']} "
+        raise LimitReached(f"You've used this month's AI allowance on the {plan_of(user)['name']} "
                            f"plan. It resets on {reset}. Your lessons, notes and progress are all still here.", "monthly")
     q, now = _recent[user["user_id"]], time.time()
     while q and now - q[0] > BURST_WINDOW:
@@ -74,9 +127,10 @@ def summary(user: dict) -> dict:
     counts = usage.feature_counts(user["user_id"], usage.month_start())
     plan = user.get("plan") or "free"
     return {
-        "plan": plan, "plan_name": "Admin (unlimited)" if user.get("is_admin") else PLANS.get(plan, PLANS["free"])["name"],
+        "plan": plan, "plan_name": "Admin (unlimited)" if user.get("is_admin") else plan_of(user)["name"],
+        "ai": ai_allowed(user), "teachers": None if user.get("is_admin") else plan_of(user)["teachers"],
         "spent_usd": round(spent, 4), "limit_usd": limit,
-        "percent": None if not limit else min(100, round(spent / limit * 100)),
+        "percent": 0 if not limit else min(100, round(spent / limit * 100)),
         "lessons_left": None if limit is None else max(0, int((limit - spent) / TYPICAL_LESSON_USD)),
         "resets_on": usage.next_month_start().date().isoformat(),
         "this_month": {k: v["count"] for k, v in counts.items()},

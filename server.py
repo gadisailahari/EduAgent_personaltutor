@@ -34,7 +34,7 @@ from memory.long_term_db import (
     list_modules, get_module, create_module, update_module, delete_module, get_module_topics, set_module_topics,
     get_learner_profile, set_active_module, save_session, USE_POSTGRES,
 )
-from memory import accounts, usage
+from memory import accounts, usage, upgrades
 from memory.accounts import AccountError
 import plans
 from plans import LimitReached
@@ -183,7 +183,8 @@ def _me(user: dict) -> dict:
     st = get_student(user["user_id"]) or {}
     return {"id": user["user_id"], "name": user["name"], "email": user["email"], "plan": user["plan"],
             "is_admin": user["is_admin"], "level": st.get("level", "beginner"), "quiz_length": st.get("quiz_length", 5),
-            "usage": plans.summary(user)}
+            "usage": plans.summary(user), "ai": plans.ai_allowed(user),
+            "pending_request": upgrades.pending_for(user["user_id"])}
 
 
 # ---------------------------------------------------------------- session & accounts
@@ -272,7 +273,16 @@ async def me(request: Request):
 
 @api
 async def teachers(request: Request):
-    return {"teachers": [{"id": k, **v} for k, v in TEACHERS.items()]}
+    user = request.state.user
+    return {"teachers": [{"id": k, **v, "locked": not plans.teacher_allowed(user, k),
+                          "plan_needed": plans.cheapest_plan_for(k)} for k, v in TEACHERS.items()]}
+
+
+def _check_teacher(user: dict, tid: str, current: str = None):
+    """Picking a teacher your plan doesn't include. Mia stays the default for Free modules."""
+    if tid and tid != current and tid != DEFAULT_TEACHER and not plans.teacher_allowed(user, tid):
+        raise LimitReached(f"{TEACHERS[tid]['name']} teaches on the {plans.cheapest_plan_for(tid)} plan and above. "
+                           f"See Plans to upgrade.", "teacher")
 
 
 # ---------------------------------------------------------------- modules
@@ -286,6 +296,7 @@ async def modules(request: Request):
     if not name:
         raise ApiError("Give the module a name.")
     teacher_id = d.get("teacher_id") if d.get("teacher_id") in TEACHERS else DEFAULT_TEACHER
+    _check_teacher(request.state.user, teacher_id)
     mid = create_module(name, str(d.get("description", "")), parse_topics_text(d.get("topics_text", "")),
                         teacher_id=teacher_id, owner_id=uid)
     set_active_module(uid, mid)
@@ -303,6 +314,8 @@ async def module(request: Request):
         return {"ok": True}
     d = await _json(request)
     tid = d.get("teacher_id")
+    if tid in TEACHERS:
+        _check_teacher(request.state.user, tid, (get_module(mid) or {}).get("teacher_id"))
     update_module(mid, d.get("name"), d.get("description"), tid if tid in TEACHERS else None)
     return {"module": _module_detail(mid, uid)}
 
@@ -320,6 +333,13 @@ async def topics(request: Request):
 async def draft_topics(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     m = _module_or_404(mid, uid)
+    if not plans.ai_allowed(request.state.user):          # Free: topics from the document's headings, no AI
+        from agents.doc_teacher import doc_topics
+        roadmap = await run_in_threadpool(doc_topics, mid)
+        if not roadmap:
+            raise ApiError("Add your notes first. Topics are made from their headings.")
+        set_module_topics(mid, roadmap)
+        return {"module": _module_detail(mid, uid)}
     _need_ai(request)
     roadmap = await _ai(request, "roadmap", generate_roadmap, m["name"], m["description"], notes_excerpt(mid))
     if not roadmap:
@@ -354,6 +374,9 @@ async def upload_notes(request: Request):
             problems.append(f"{name}: larger than 25 MB")
             continue
         if ext in IMAGE_TYPES:
+            if not plans.ai_allowed(request.state.user):
+                problems.append(f"{name}: reading photos uses AI (Plus and above). Upload a PDF, Word or text file instead.")
+                continue
             try:
                 _need_ai(request)
                 text = await _ai(request, "photo", photo_to_markdown, data, ext)
@@ -410,11 +433,27 @@ async def delete_note(request: Request):
 async def lesson(request: Request):
     from agents.lesson_agent import build_lesson
     uid, mid = _uid(request), request.path_params["mid"]
-    _module_or_404(mid, uid)
+    m = _module_or_404(mid, uid)
     d = await _json(request)
     topic, req = str(d.get("topic", "")).strip(), str(d.get("request", "")).strip()
     if not topic and not req:
         raise ApiError("What should the lesson be about?")
+    user = request.state.user
+    if not plans.ai_allowed(user):                       # Free: teach from the documents, no AI
+        from agents.doc_teacher import doc_lesson, has_documents
+        if not await run_in_threadpool(has_documents, mid):
+            raise LimitReached("On the Free plan I teach from your own documents. Add notes in the Material tab "
+                               "first, or upgrade for AI teachers who can teach any topic.", "no_notes")
+        try:
+            lesson_data = await run_in_threadpool(doc_lesson, mid, topic or req, uid)
+        except ValueError as e:
+            raise ApiError(str(e))
+        save_session(uid, mid, lesson_data["topic"], f"Notes lesson: {lesson_data['title']}")
+        return {"lesson": lesson_data}
+    tid = m.get("teacher_id") or DEFAULT_TEACHER
+    if not plans.teacher_allowed(user, tid):
+        raise LimitReached(f"{TEACHERS[tid]['name']} teaches on the {plans.cheapest_plan_for(tid)} plan and above. "
+                           f"Switch this module to Mia in Settings, or upgrade.", "teacher")
     _need_ai(request)
     lesson_data = await _ai(request, "lesson", build_lesson, mid, topic, uid, req)
     save_session(uid, mid, lesson_data["topic"], f"Blackboard lesson: {lesson_data['title']}")
@@ -450,8 +489,20 @@ async def quiz(request: Request):
     topic = str(d.get("topic", "")).strip()
     if not topic:
         raise ApiError("Pick a topic to be quizzed on.")
-    _need_ai(request)
     n = int(d.get("count") or (get_student(uid) or {}).get("quiz_length", 5))
+    if not plans.ai_allowed(request.state.user):        # Free: fill-in-the-blank from the documents
+        from agents.doc_teacher import doc_quiz, has_documents
+        if not await run_in_threadpool(has_documents, mid):
+            raise LimitReached("On the Free plan quizzes are made from your own documents. Add notes in the "
+                               "Material tab first.", "no_notes")
+        try:
+            q = await run_in_threadpool(doc_quiz, mid, topic, max(3, min(n, 10)))
+        except ValueError as e:
+            raise ApiError(str(e))
+        qid = uuid.uuid4().hex
+        _quizzes[qid] = {"module_id": mid, "user_id": uid, **q}
+        return {"quiz": _public_quiz(qid, q)}
+    _need_ai(request)
     q = await _ai(request, "quiz", generate_quiz, topic, get_learner_profile(uid, mid) or {}, mid, max(3, min(n, 10)))
     if not q.get("questions"):
         raise ApiError("Couldn't write a quiz just now. Try again.", 502)
@@ -471,7 +522,10 @@ async def quiz_submit(request: Request):
     answers = d.get("answers") or []
     if len(answers) != len(q["questions"]) or any(a is None for a in answers):
         raise ApiError("Answer every question first.")
-    r = await _ai(request, "quiz_feedback", evaluate_quiz_results, uid, mid, q["topic"], q["questions"], answers)
+    if plans.ai_allowed(request.state.user) and q.get("mode") != "notes" and llm.ai_ready():
+        r = await _ai(request, "quiz_feedback", evaluate_quiz_results, uid, mid, q["topic"], q["questions"], answers)
+    else:   # no AI: feedback comes from the stored explanations
+        r = await run_in_threadpool(evaluate_quiz_results, uid, mid, q["topic"], q["questions"], answers, False)
     for item, qq in zip(r["feedback_items"], q["questions"]):
         item["explanation"] = qq.get("explanation", "")
     _quizzes.pop(qid, None)
@@ -511,9 +565,48 @@ async def report(request: Request):
     from agents.feedback_agent import generate_progress_report
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
+    if not plans.ai_allowed(request.state.user):        # Free: a plain summary, no AI
+        p = get_learner_profile(uid, mid) or {}
+        done, weak = p.get("completed_topics", []), p.get("weak_topics", [])
+        total = len(get_module_topics(mid))
+        lines = [f"**Progress:** {len(done)} of {total} topics passed." if total else "**Progress:** no topics yet."]
+        if done:
+            lines.append("**Passed:** " + ", ".join(done[:10]))
+        if weak:
+            lines.append("**Worth another look:** " + ", ".join(weak[:10]))
+        lines.append("Keep going: take a lesson on the next topic, then its quiz.")
+        return {"report": "\n\n".join(lines)}
     _need_ai(request)
     text = await _ai(request, "report", generate_progress_report, uid, mid)
     return {"report": text}
+
+
+# ---------------------------------------------------------------- plans & requests
+PAYMENT_INSTRUCTIONS = os.environ.get("PAYMENT_INSTRUCTIONS", "")
+PAYMENT_LINK = os.environ.get("PAYMENT_LINK", "")
+
+
+@api
+async def plans_info(request: Request):
+    user = request.state.user
+    if request.method == "GET":
+        return {"plans": plans.public_plans(), "current": user.get("plan") or "free", "is_admin": user["is_admin"],
+                "pending": upgrades.pending_for(user["user_id"]),
+                "payment": {"instructions": PAYMENT_INSTRUCTIONS, "link": PAYMENT_LINK}}
+    if request.method == "DELETE":
+        p = upgrades.pending_for(user["user_id"])
+        if p:
+            upgrades.resolve(p["id"], "cancelled")
+        return {"pending": None}
+    d = await _json(request)
+    plan = d.get("plan")
+    if plan not in plans.PUBLIC_PLANS:
+        raise ApiError("Pick a plan.")
+    if plan == (user.get("plan") or "free"):
+        raise ApiError("You're already on that plan.")
+    req = upgrades.create(user["user_id"], plan, str(d.get("note") or ""))
+    print(f"[plans] {user['email']} asked for {plan}", flush=True)
+    return {"pending": req}
 
 
 # ---------------------------------------------------------------- usage & admin
@@ -537,9 +630,13 @@ async def admin_users(request: Request):
         users.append({**u, "month_cost": m.get("cost", 0.0), "month_tokens": m.get("tokens", 0),
                       "lessons": m.get("lessons", 0), "quizzes": m.get("quizzes", 0), "chats": m.get("chats", 0),
                       "allowance": plans.allowance(u), "modules": len(list_modules(owner_id=u["user_id"]))})
-    return {"users": users, "plans": {k: {"name": v["name"], "monthly_usd": v["monthly_usd"]} for k, v in plans.PLANS.items()},
+    return {"users": users, "plans": {k: {"name": v["name"], "monthly_usd": v["monthly_usd"], "price": v["price"]}
+                                      for k, v in plans.PLANS.items()},
             "today_spend": round(usage.today_spend_all(), 4), "daily_budget": plans.DAILY_BUDGET_USD,
-            "month_spend": round(sum(m.get("cost", 0) for m in month.values()), 4), "signup": _signup_mode()}
+            "month_spend": round(sum(m.get("cost", 0) for m in month.values()), 4), "signup": _signup_mode(),
+            "requests": [{**r, "user": next(({"name": u["name"], "email": u["email"], "plan": u["plan"]}
+                                             for u in users if u["user_id"] == r["user_id"]), None)}
+                         for r in upgrades.list_pending()]}
 
 
 @api
@@ -552,6 +649,26 @@ async def admin_user(request: Request):
     if not accounts.get_user(request.path_params["uid"]):
         raise ApiError("User not found.", 404)
     accounts.set_plan(request.path_params["uid"], plan)
+    p = upgrades.pending_for(request.path_params["uid"])
+    if p and p["plan"] == plan:
+        upgrades.resolve(p["id"], "activated")
+    return {"ok": True}
+
+
+@api
+async def admin_request(request: Request):
+    _require_admin(request)
+    r = upgrades.get(request.path_params["rid"])
+    if not r or r["status"] != "pending":
+        raise ApiError("That request is no longer open.", 404)
+    action = (await _json(request)).get("action")
+    if action == "activate":
+        accounts.set_plan(r["user_id"], r["plan"])
+        upgrades.resolve(r["id"], "activated")
+    elif action == "dismiss":
+        upgrades.resolve(r["id"], "dismissed")
+    else:
+        raise ApiError("Unknown action.")
     return {"ok": True}
 
 
@@ -569,7 +686,8 @@ async def lifespan(app):
     print(f"EduAgent ready · storage={'Postgres' if USE_POSTGRES else 'SQLite'} · "
           f"AI={llm.PROVIDER if llm.ai_ready() else 'NOT SET'} · accounts={accounts.count_users()} · "
           f"signups={_signup_mode()} · daily cap=${plans.DAILY_BUDGET_USD:g} · "
-          f"free=${plans.PLANS['free']['monthly_usd']:g}/mo · pro=${plans.PLANS['pro']['monthly_usd']:g}/mo", flush=True)
+          f"plans: " + ", ".join(f"{plans.PLANS[k]['name']} {plans.PLANS[k]['price']} (AI ${plans.PLANS[k]['monthly_usd']:g})"
+                                 for k in plans.PUBLIC_PLANS), flush=True)
     yield
 
 
@@ -584,6 +702,8 @@ routes = [
     Route("/api/usage", my_usage),
     Route("/api/admin/users", admin_users),
     Route("/api/admin/users/{uid}", admin_user, methods=["PATCH"]),
+    Route("/api/admin/requests/{rid}", admin_request, methods=["POST"]),
+    Route("/api/plans", plans_info, methods=["GET", "POST", "DELETE"]),
     Route("/api/modules", modules, methods=["GET", "POST"]),
     Route(M, module, methods=["GET", "PATCH", "DELETE"]),
     Route(M + "/topics", topics, methods=["PUT"]),

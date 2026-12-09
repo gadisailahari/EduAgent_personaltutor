@@ -24,8 +24,8 @@ export default function ModulePage({ id, tab = "learn", session, teachers }) {
         <a className="crumb" href={href("/app")}>← My modules</a>
         <div className="row between wrap">
           <div className="row">
-            <span className="avatar xl">{mod.teacher.emoji}</span>
-            <div><h1>{mod.name}</h1><p className="muted">with <b>{mod.teacher.name}</b>{mod.description ? ` · ${mod.description}` : ""}</p></div>
+            <span className="avatar xl">{session.user.ai ? mod.teacher.emoji : "📄"}</span>
+            <div><h1>{mod.name}</h1><p className="muted">{session.user.ai ? <>with <b>{mod.teacher.name}</b></> : <>taught from <b>your documents</b></>}{mod.description ? ` · ${mod.description}` : ""}</p></div>
           </div>
           <div className="row"><Ring pct={mod.completion} size={58} /><span className="muted small">{mod.topics_list.filter((t) => t.status === "passed").length}/{mod.topics} topics passed</span></div>
         </div>
@@ -35,8 +35,8 @@ export default function ModulePage({ id, tab = "learn", session, teachers }) {
       </div>
       {tab === "learn" && <Learn mod={mod} session={session} />}
       {tab === "material" && <NotesPanel module={mod} onChanged={setMod} />}
-      {tab === "chat" && <ChatPanel module={mod} onChanged={setMod} />}
-      {tab === "roadmap" && <Roadmap mod={mod} onChanged={setMod} aiReady={session.ai_ready} />}
+      {tab === "chat" && (session.user.ai ? <ChatPanel module={mod} onChanged={setMod} /> : <Locked what="Chatting with a teacher" />)}
+      {tab === "roadmap" && <Roadmap mod={mod} onChanged={setMod} aiReady={session.ai_ready} ai={session.user.ai} />}
       {tab === "settings" && <Settings mod={mod} teachers={teachers} onChanged={setMod} />}
     </div>
   );
@@ -52,7 +52,8 @@ function Learn({ mod, session }) {
   return (
     <div className="learn">
       <form className="card teach-any" onSubmit={(e) => { e.preventDefault(); ask.trim() && lesson("", ask.trim()); }}>
-        <label>🧑‍🏫 Teach me anything: a topic, a question, or paste a homework problem</label>
+        <label>{session.user.ai ? "🧑‍🏫 Teach me anything: a topic, a question, or paste a homework problem" : "📄 Teach me a part of my notes: type a topic from your documents"}</label>
+        {!session.user.ai && !mod.notes_list.length && <p className="muted small">The Free plan teaches from your own documents. <a href={href(`/m/${mod.id}/material`)}>Add your notes first</a>, or <a href={href("/plans")}>upgrade</a> for AI teachers who can teach any topic.</p>}
         <div className="row">
           <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={`e.g. "${mod.next_topic ? prettyTopic(mod.next_topic) : "the main idea of chapter 2"}" or "solve 2x + 3 = 11"`} />
           <button className="btn primary" disabled={!ask.trim() || !session.ai_ready}>Start lesson</button>
@@ -96,7 +97,7 @@ function Learn({ mod, session }) {
             )}
             <button className="btn sm" disabled={rBusy || !session.ai_ready} onClick={async () => {
               setRBusy(true); try { setReport((await api.report(mod.id)).report); } catch (e) { setReport(e.message); } finally { setRBusy(false); }
-            }}>{rBusy ? "Writing…" : `💬 Note from ${mod.teacher.name}`}</button>
+            }}>{rBusy ? "Writing…" : session.user.ai ? `💬 Note from ${mod.teacher.name}` : "📊 Progress summary"}</button>
             {report && <div className="report"><Rich text={report} /></div>}
           </div>
           <div className="card">
@@ -110,7 +111,19 @@ function Learn({ mod, session }) {
   );
 }
 
-function Roadmap({ mod, onChanged, aiReady }) {
+function Locked({ what }) {
+  return (
+    <div className="card center-card locked-card">
+      <div style={{ fontSize: 44 }}>🔒</div>
+      <h2>{what} is part of Plus, Pro and Premium</h2>
+      <p className="muted">On the Free plan you learn from your own documents: lessons on the blackboard and quizzes made from your notes, with no AI.
+        Upgrade to talk with an AI teacher, ask questions mid-lesson and learn any topic.</p>
+      <a className="btn primary" href={href("/plans")}>⭐ See plans</a>
+    </div>
+  );
+}
+
+function Roadmap({ mod, onChanged, aiReady, ai }) {
   const [text, setText] = useState(mod.topics_text); const [busy, setBusy] = useState(""); const [msg, setMsg] = useState("");
   const run = async (label, fn) => { setBusy(label); setMsg(""); try { const r = await fn(); onChanged(r.module); setText(r.module.topics_text); setMsg("Saved ✓"); } catch (e) { setMsg(e.message); } finally { setBusy(""); } };
   return (
@@ -120,7 +133,7 @@ function Roadmap({ mod, onChanged, aiReady }) {
       <textarea rows={14} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="row wrap">
         <button className="btn primary" disabled={!!busy} onClick={() => run("Saving…", () => api.saveTopics(mod.id, text))}>Save roadmap</button>
-        <button className="btn" disabled={!!busy || !aiReady} onClick={() => run("Drafting from your material…", () => api.draftTopics(mod.id))}>✨ Redraft from my material</button>
+        <button className="btn" disabled={!!busy || (ai && !aiReady)} onClick={() => run(ai ? "Drafting from your material…" : "Reading your headings…", () => api.draftTopics(mod.id))}>{ai ? "✨ Redraft from my material" : "📑 Make topics from my notes' headings"}</button>
         {busy && <span className="status"><span className="spinner" /> {busy}</span>}
         {msg && !busy && <span className="muted">{msg}</span>}
       </div>

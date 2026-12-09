@@ -20,6 +20,7 @@ export default function Dashboard({ session, teachers }) {
         <button className="btn primary" onClick={() => setWizard(true)}>＋ New module</button>
       </div>
       <UsageMeter usage={session.user.usage} compact />
+      {session.user.pending_request && <div className="pending-banner"><span>⏳ Your <b>{session.user.pending_request.plan}</b> request is waiting for the admin to confirm payment.</span><a className="btn ghost sm" href="#/plans">View</a></div>}
       {error && <div className="status bad">{error}</div>}
       {!mods && !error && <div className="status"><span className="spinner" /> Loading your modules…</div>}
       {mods && (

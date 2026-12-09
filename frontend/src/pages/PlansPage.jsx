@@ -1,0 +1,93 @@
+// Plans: Free / Plus / Pro / Premium. "Subscribe" sends a request that the admin activates.
+import { useEffect, useState } from "react";
+import { api } from "../api.js";
+
+const TEACHER_EMOJI = { mia: "🌱", ada: "📐", socrates: "🏛️", max: "⚡", kai: "🎯" };
+
+export default function PlansPage({ onChanged }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [pick, setPick] = useState(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [teachers, setTeachers] = useState({});
+  const load = () => api.plans().then(setData).catch((e) => setError(e.message));
+  useEffect(() => {
+    load();
+    api.teachers().then((r) => setTeachers(Object.fromEntries(r.teachers.map((t) => [t.id, t])))).catch(() => {});
+  }, []);
+
+  if (error) return <div className="page"><div className="status bad">{error}</div></div>;
+  if (!data) return <div className="page"><div className="status"><span className="spinner" /> Loading…</div></div>;
+  const planName = (id) => data.plans.find((p) => p.id === id)?.name || id;
+  const order = data.plans.map((p) => p.id);
+  const emoji = (id) => teachers[id]?.emoji || TEACHER_EMOJI[id] || "🎓";
+
+  const send = async () => {
+    setBusy(true);
+    try { await api.requestPlan(pick.id, note); setPick(null); setNote(""); await load(); onChanged?.(); }
+    catch (e) { alert(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="page">
+      <div className="center" style={{ marginBottom: 22 }}>
+        <h1>Choose your plan</h1>
+        <p className="muted">Start free with your own documents. Upgrade for AI teachers who explain, answer questions and teach any topic.</p>
+      </div>
+
+      {data.pending && (
+        <div className="pending-banner">
+          <span>⏳ You asked for <b>{planName(data.pending.plan)}</b>. It will switch on as soon as the admin confirms your payment.</span>
+          <button className="btn ghost sm" onClick={async () => { await api.cancelPlanRequest(); load(); onChanged?.(); }}>Cancel request</button>
+        </div>
+      )}
+
+      <div className="plan-grid">
+        {data.plans.map((p) => {
+          const current = p.id === data.current;
+          const up = order.indexOf(p.id) > order.indexOf(data.current);
+          return (
+            <div key={p.id} className={`card plan-card ${current ? "current" : ""} ${p.id === "pro" ? "featured" : ""}`}>
+              {p.id === "pro" && <span className="plan-badge">Most popular</span>}
+              <h3>{p.name}</h3>
+              <div className="price">{p.price}<span>{p.id === "free" ? "" : " /month"}</span></div>
+              <p className="muted small">{p.blurb}</p>
+              <div className="tline" title="Teachers included">
+                {p.teachers === null ? Object.keys(TEACHER_EMOJI).map(emoji).join(" ") : p.teachers.length ? p.teachers.map(emoji).join(" ") : "📄"}
+              </div>
+              <p className="small" style={{ margin: 0 }}>{p.ai ? <>≈ <b>{p.lessons}</b> AI lessons a month</> : <>Unlimited lessons from your notes</>}</p>
+              <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
+              {data.is_admin ? <button className="btn block" disabled>Admins are unlimited</button>
+                : current ? <button className="btn block" disabled>✓ Your plan</button>
+                : data.pending?.plan === p.id ? <button className="btn block" disabled>⏳ Requested</button>
+                : <button className={`btn block ${up ? "primary" : "ghost"}`} onClick={() => setPick(p)}>{up ? `Subscribe to ${p.name}` : `Switch to ${p.name}`}</button>}
+            </div>
+          );
+        })}
+      </div>
+      <p className="muted small center" style={{ marginTop: 18 }}>Plans renew monthly. You keep all your notes and progress when you change plan.</p>
+
+      {pick && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setPick(null)}>
+          <div className="modal card">
+            <div className="row between"><h2 style={{ margin: 0 }}>{pick.id === "free" ? "Switch to Free" : `Subscribe to ${pick.name}`}</h2>
+              <button className="icon-btn" onClick={() => setPick(null)}>✕</button></div>
+            {pick.id !== "free" && <p className="price-line"><b style={{ fontSize: "1.6rem" }}>{pick.price}</b> <span className="muted">/ month</span></p>}
+            {pick.id !== "free" && (data.payment.instructions || data.payment.link
+              ? <div className="card" style={{ background: "rgba(0,0,0,.18)" }}>
+                  <b>How to pay</b>
+                  {data.payment.instructions && <p style={{ margin: "6px 0" }}>{data.payment.instructions}</p>}
+                  {data.payment.link && <a className="btn sm" href={data.payment.link} target="_blank" rel="noreferrer">Open payment page ↗</a>}
+                </div>
+              : <p className="muted">Send your request and the admin will contact you about payment.</p>)}
+            <label>{pick.id === "free" ? "Anything to tell the admin? (optional)" : "Payment reference or message (optional)"}</label>
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={pick.id === "free" ? "" : "e.g. transaction ID"} />
+            <p className="muted small">Your plan switches on as soon as the admin confirms. You'll see it here and on your dashboard.</p>
+            <button className="btn primary block" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send request"}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

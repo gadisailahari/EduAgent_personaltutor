@@ -1,6 +1,6 @@
 // Small wrapper around fetch for the EduAgent API.
 export class ApiError extends Error {
-  constructor(message, status) { super(message); this.status = status; }
+  constructor(message, status, limit) { super(message); this.status = status; this.limit = limit; }
 }
 
 async function request(method, url, body, isForm = false) {
@@ -15,7 +15,7 @@ async function request(method, url, body, isForm = false) {
   let data = {};
   try { data = await res.json(); } catch { /* empty body */ }
   if (res.status === 401 && !url.includes("/api/auth/")) window.dispatchEvent(new Event("eduagent:signin"));
-  if (!res.ok) throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  if (!res.ok) throw new ApiError(data.error || `Request failed (${res.status})`, res.status, data.limit);
   return data;
 }
 
@@ -33,6 +33,10 @@ export const api = {
   usage: () => request("GET", "/api/usage"),
   adminUsers: () => request("GET", "/api/admin/users"),
   adminSetPlan: (uid, plan) => request("PATCH", `/api/admin/users/${uid}`, { plan }),
+  adminRequest: (rid, action) => request("POST", `/api/admin/requests/${rid}`, { action }),
+  plans: () => request("GET", "/api/plans"),
+  requestPlan: (plan, note) => request("POST", "/api/plans", { plan, note }),
+  cancelPlanRequest: () => request("DELETE", "/api/plans"),
   modules: () => request("GET", "/api/modules"),
   createModule: (d) => request("POST", "/api/modules", d),
   module: (id) => request("GET", m(id)),

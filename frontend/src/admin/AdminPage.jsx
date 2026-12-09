@@ -22,6 +22,26 @@ export default function AdminPage() {
           <div className="usage-bar"><div style={{ width: `${Math.max(2, capPct)}%` }} /></div></div>
         <div className="card stat"><span className="muted small">Sign-ups</span><b>{{ open: "Open", code: "Invite code", closed: "Closed" }[data.signup]}</b></div>
       </div>
+      {data.requests.length > 0 && (
+        <div className="card" style={{ marginTop: 16, borderColor: "var(--yellow)" }}>
+          <h3 style={{ marginTop: 0 }}>⏳ Plan requests ({data.requests.length})</h3>
+          <p className="muted small" style={{ marginTop: -6 }}>Check the payment arrived, then activate. The student's plan changes immediately.</p>
+          {data.requests.map((r) => (
+            <div key={r.id} className="req-row">
+              <div>
+                <b>{r.user?.name}</b> <span className="muted small">{r.user?.email}</span><br />
+                <span className="small">{data.plans[r.user?.plan]?.name || r.user?.plan} → <b>{data.plans[r.plan]?.name || r.plan}</b></span>
+                {r.note && <span className="small muted"> · “{r.note}”</span>}
+                <span className="small muted"> · {(r.created_at || "").slice(0, 16).replace("T", " ")}</span>
+              </div>
+              <div className="row">
+                <button className="btn primary sm" onClick={async () => { await api.adminRequest(r.id, "activate"); load(); }}>✓ Activate</button>
+                <button className="btn ghost sm" onClick={async () => { await api.adminRequest(r.id, "dismiss"); load(); }}>Dismiss</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="card" style={{ marginTop: 16, overflowX: "auto" }}>
         <table className="admin-table">
           <thead><tr><th>User</th><th>Plan</th><th>This month</th><th>Lessons</th><th>Quizzes</th><th>Chats</th><th>Modules</th><th>Joined</th></tr></thead>
@@ -33,7 +53,7 @@ export default function AdminPage() {
                   <td><b>{u.name}</b>{u.is_admin && <span className="pill" style={{ marginLeft: 6 }}>admin</span>}<br /><span className="muted small">{u.email}</span></td>
                   <td>{u.is_admin ? <span className="muted">unlimited</span> : (
                     <select className="sm" value={u.plan} onChange={async (e) => { await api.adminSetPlan(u.user_id, e.target.value); load(); }}>
-                      {Object.entries(data.plans).map(([k, p]) => <option key={k} value={k}>{p.name}{p.monthly_usd != null ? ` ($${p.monthly_usd}/mo)` : ""}</option>)}
+                      {Object.entries(data.plans).map(([k, p]) => <option key={k} value={k}>{p.name}{p.price ? ` · ${p.price}` : ""}</option>)}
                     </select>)}</td>
                   <td>${u.month_cost.toFixed(3)}{pct != null && <div className="usage-bar thin"><div style={{ width: `${Math.max(2, pct)}%` }} /></div>}</td>
                   <td>{u.lessons}</td><td>{u.quizzes}</td><td>{u.chats}</td><td>{u.modules}</td>
@@ -44,7 +64,7 @@ export default function AdminPage() {
           </tbody>
         </table>
       </div>
-      <p className="muted small" style={{ marginTop: 12 }}>Allowances and the daily cap are set with Railway variables: PLAN_FREE_USD, PLAN_PRO_USD, DAILY_BUDGET_USD.</p>
+      <p className="muted small" style={{ marginTop: 12 }}>Free uses no AI. AI allowances and prices are Railway variables: PLAN_PLUS_USD, PLAN_PRO_USD, PLAN_PREMIUM_USD, PRICE_PLUS, PRICE_PRO, PRICE_PREMIUM, DAILY_BUDGET_USD. Payment instructions shown to students: PAYMENT_INSTRUCTIONS, PAYMENT_LINK.</p>
     </div>
   );
 }

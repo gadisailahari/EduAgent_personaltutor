@@ -58,10 +58,23 @@ Open http://localhost:8000. While editing the front end, run `npm run watch` in 
 | `ANTHROPIC_API_KEY` | Claude key. Required for lessons, photos and quizzes. |
 | `SIGNUP_CODE` | Invite code needed to create an account (the old `APP_PASSWORD` also works as the code). |
 | `OPEN_SIGNUPS` | `true` lets anyone sign up without a code. |
-| `PLAN_FREE_USD` | Monthly AI allowance for Free users, in dollars of Claude cost (default `0.50`, about 8 lessons). |
-| `PLAN_PRO_USD` | Monthly AI allowance for Pro users (default `5.00`). Admins are unlimited. |
+| `PLAN_PLUS_USD` / `PLAN_PRO_USD` / `PLAN_PREMIUM_USD` | Monthly AI allowance per plan in dollars of Claude cost (defaults `1.25` / `3.00` / `7.00`). Free uses no AI. Admins are unlimited. |
+| `PRICE_PLUS` / `PRICE_PRO` / `PRICE_PREMIUM` | Prices shown on the plans page (defaults `$4.99` / `$9.99` / `$19.99`). |
+| `PAYMENT_INSTRUCTIONS` | Shown when a student clicks Subscribe, e.g. "Pay by UPI to you@upi and add the transaction ID". |
+| `PAYMENT_LINK` | Optional payment page button (PayPal.me, UPI link, Gumroad…). |
 | `DAILY_BUDGET_USD` | Safety cap on everyone's combined AI spend per day (default `10`). |
 | `BURST_LIMIT` | Max AI actions per person in 10 minutes (default `20`). |
+
+### Plans
+| Plan | Price | Teaching |
+|---|---|---|
+| Free | $0 | From the student's own documents only. No AI, no tokens: lessons are built from the notes' sections, read aloud by the browser, with fill-in-the-blank quizzes from the text. |
+| Plus | $4.99 | AI teaching with Mia |
+| Pro | $9.99 | AI teaching with all 5 teachers |
+| Premium | $19.99 | All 5 teachers, the biggest allowance |
+
+Students click **Subscribe** on the Plans page; this sends a request. The admin checks the payment and clicks
+**Activate** in the admin console (`/admin`), or changes the plan from the user table.
 
 ### Usage and limits
 Every Claude call is metered (tokens and dollar cost) per user and per feature in the `usage_events` table.

@@ -40,7 +40,8 @@ Return ONLY a JSON array of {len(items)} strings, one per question, in order."""
             for it in items]
 
 
-def evaluate_quiz_results(student_id: str, module_id: str, topic: str, questions: list, student_answers: list) -> dict:
+def evaluate_quiz_results(student_id: str, module_id: str, topic: str, questions: list, student_answers: list,
+                          use_ai: bool = True) -> dict:
     items, mistakes, score = [], [], 0
     for q, ans in zip(questions, student_answers):
         ok = _is_correct(ans, q.get("answer", ""))
@@ -50,7 +51,11 @@ def evaluate_quiz_results(student_id: str, module_id: str, topic: str, questions
         items.append({"question": q.get("question", ""), "student": ans, "correct_answer": q.get("answer", ""),
                       "explanation": q.get("explanation", ""), "correct": ok})
 
-    feedback = _batch_feedback(topic, items, module_id) if items else []
+    if use_ai:
+        feedback = _batch_feedback(topic, items, module_id) if items else []
+    else:   # Free plan: no AI, use the explanation stored with each question
+        feedback = [("Correct! " if it["correct"] else f"The answer is {it['correct_answer']}. ") + it["explanation"]
+                    for it in items]
     save_quiz_attempt(student_id, module_id, topic, score, len(questions), mistakes)
 
     if questions:

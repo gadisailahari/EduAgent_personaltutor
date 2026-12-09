@@ -166,6 +166,8 @@ def init_db():
     init_accounts()
     from memory.usage import init_usage
     init_usage()
+    from memory.upgrades import init_upgrades
+    init_upgrades()
 
 
 def _add_column(cursor, table, column, decl):
