@@ -287,3 +287,11 @@ label { display: block; font-weight: 600; font-size: .9rem; margin: 14px 0 6px; 
 .admin-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .admin-table td { padding: 10px; border-bottom: 1px dashed var(--line); vertical-align: middle; }
 @media (max-width: 900px) { .admin-stats { grid-template-columns: 1fr 1fr; } }
+
+/* admin console */
+.admin-tag { margin-left: 10px; font: 600 .72rem var(--body, Inter, sans-serif); letter-spacing: .08em; text-transform: uppercase;
+  color: #101613; background: var(--orange); padding: 3px 8px; border-radius: 6px; vertical-align: middle; }
+.admin-shell .topbar { border-bottom: 2px solid var(--orange); }
+.admin-mark { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--orange); font-weight: 700; margin-bottom: 4px; }
+.admin-gate .gate-card { border-top: 3px solid var(--orange); }
+

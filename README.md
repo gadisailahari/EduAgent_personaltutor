@@ -66,7 +66,12 @@ Open http://localhost:8000. While editing the front end, run `npm run watch` in 
 ### Usage and limits
 Every Claude call is metered (tokens and dollar cost) per user and per feature in the `usage_events` table.
 When someone runs out, AI actions return a friendly "allowance reached" message (HTTP 402); their notes, progress and quiz
-submissions keep working. Admins see everyone's spend and can change plans at `#/admin`.
+submissions keep working. Admins see everyone's spend and can change plans in the admin console.
+
+### Two links
+- **Students:** `https://<your-app>/`, for signing up, learning, quizzes and progress.
+- **Admin:** `https://<your-app>/admin`, a separate sign-in for the admin account only. Student accounts are refused there,
+  and the student site never shows admin controls.
 | `DATABASE_URL` | Postgres connection (Railway sets it via `${{Postgres.DATABASE_URL}}`). Without it: local SQLite file. |
 | `CLAUDE_MODEL` / `CLAUDE_FAST_MODEL` | Override models (defaults: `claude-sonnet-5-5`, `claude-haiku-5-5`). |
 | `GROQ_API_KEY` | Alternative AI (no photo reading). |

@@ -1,7 +1,6 @@
 // Admin only: everyone's usage this month, and plan changes.
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { href } from "../router.js";
 
 export default function AdminPage() {
   const [data, setData] = useState(null);
@@ -15,7 +14,6 @@ export default function AdminPage() {
 
   return (
     <div className="page">
-      <a className="crumb" href={href("/app")}>← My modules</a>
       <div className="page-head"><div><h1>Admin</h1><p className="muted">Users, plans and AI spend</p></div></div>
       <div className="admin-stats">
         <div className="card stat"><span className="muted small">Users</span><b>{data.users.length}</b></div>
