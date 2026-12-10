@@ -6,7 +6,9 @@ import LessonPlayer from "../components/LessonPlayer.jsx";
 
 const TIPS = ["Reading your notes…", "Planning the lesson…", "Working out examples…", "Sketching diagrams…", "Getting the markers ready…"];
 
-export default function LessonPage({ id, topic, q }) {
+export const useTrialPref = () => { try { return localStorage.getItem("eduagent_use_trial") !== "0"; } catch { return true; } };
+
+export default function LessonPage({ id, topic, q, fresh, session, onChanged }) {
   const [mod, setMod] = useState(null);
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState("");
@@ -19,7 +21,10 @@ export default function LessonPage({ id, topic, q }) {
     let alive = true;
     setLesson(null); setError("");
     api.module(id).then((r) => alive && setMod(r.module)).catch(() => {});
-    api.lesson(id, topic || "", q || "").then((r) => alive && setLesson(r.lesson)).catch((e) => { if (alive) { setError(e.message); setLimited(e.status === 402); setLimitKind(e.limit || ""); } });
+    const u = session?.user;
+    const mode = u && !u.ai && !useTrialPref() ? "notes" : undefined;
+    api.lesson(id, topic || "", q || "", { mode, fresh: fresh ? 1 : undefined })
+      .then((r) => { if (alive) { setLesson(r.lesson); if (r.lesson.trial_left !== undefined) onChanged?.(); } }).catch((e) => { if (alive) { setError(e.message); setLimited(e.status === 402); setLimitKind(e.limit || ""); } });
     const t = setInterval(() => setTip((x) => (x + 1) % TIPS.length), 2600);
     return () => { alive = false; clearInterval(t); };
   }, [id, topic, q, attempt]);
@@ -27,9 +32,11 @@ export default function LessonPage({ id, topic, q }) {
   const teacher = mod?.teacher;
   if (error) return (
     <div className="page"><div className="card center-card">
-      <h2>{!limited ? "Couldn't start the lesson" : limitKind === "no_notes" ? "📄 Add your notes first" : limitKind === "teacher" ? "🔒 Teacher not on your plan" : "🔋 AI allowance reached"}</h2><p className={limited ? "muted" : "error-text"}>{error}</p>
+      <h2>{!limited ? "Couldn't start the lesson" : limitKind === "no_notes" ? "📄 Add your notes first" : limitKind === "teacher" ? "🔒 Teacher not on your plan" : limitKind === "verify" ? "📧 Confirm your email" : limitKind === "upgrade" ? "⭐ Part of a paid plan" : "🔋 AI allowance reached"}</h2><p className={limited ? "muted" : "error-text"}>{error}</p>
       <div className="row center">{!limited && <button className="btn primary" onClick={() => setAttempt((a) => a + 1)}>Try again</button>}
         {limitKind === "no_notes" && <button className="btn primary" onClick={() => navigate(`/m/${id}/material`)}>＋ Add notes</button>}
+        {limitKind === "verify" && <button className="btn primary" onClick={async (e) => { e.target.disabled = true; try { await api.resendVerify(); e.target.textContent = "Email sent ✓"; } catch (x) { e.target.textContent = x.message; } }}>Resend email</button>}
+        {limitKind === "verify" && <button className="btn" onClick={() => navigate(`/m/${id}/material`)}>＋ Add notes instead</button>}
         {limitKind === "teacher" && <button className="btn primary" onClick={() => navigate(`/m/${id}/settings`)}>Switch teacher</button>}
         {limited && <a className={`btn ${limitKind === "no_notes" || limitKind === "teacher" ? "" : "primary"}`} href="#/plans">⭐ See plans</a>}
         <button className="btn ghost" onClick={() => navigate(`/m/${id}`)}>Back</button></div>
@@ -51,7 +58,8 @@ export default function LessonPage({ id, topic, q }) {
       <LessonPlayer lesson={lesson} moduleId={id} teacher={lesson.mode === "notes" ? { name: "Your notes", emoji: "📄" } : teacher}
         onExit={() => navigate(`/m/${id}`)}
         onQuiz={() => navigate(`/m/${id}/quiz`, { topic: lesson.topic })}
-        onNewLesson={nextTopic ? () => navigate(`/m/${id}/lesson`, { topic: nextTopic }) : null} />
+        onNewLesson={nextTopic ? () => navigate(`/m/${id}/lesson`, { topic: nextTopic }) : null}
+        onFresh={lesson.saved ? () => navigate(`/m/${id}/lesson`, { topic: lesson.topic, fresh: Date.now() }) : null} />
     </div>
   );
 }

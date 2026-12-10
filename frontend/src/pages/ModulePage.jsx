@@ -6,6 +6,7 @@ import { Ring } from "./Dashboard.jsx";
 import NotesPanel from "../components/NotesPanel.jsx";
 import ChatPanel from "../components/ChatPanel.jsx";
 import TeacherPicker from "../components/TeacherPicker.jsx";
+import { useTrialPref } from "./LessonPage.jsx";
 import Rich from "../components/Rich.jsx";
 
 const TABS = [["learn", "🧑‍🏫 Learn"], ["material", "📚 Material"], ["chat", "💬 Chat"], ["roadmap", "🗺️ Roadmap"], ["settings", "⚙️ Settings"]];
@@ -53,7 +54,8 @@ function Learn({ mod, session }) {
     <div className="learn">
       <form className="card teach-any" onSubmit={(e) => { e.preventDefault(); ask.trim() && lesson("", ask.trim()); }}>
         <label>{session.user.ai ? "🧑‍🏫 Teach me anything: a topic, a question, or paste a homework problem" : "📄 Teach me a part of my notes: type a topic from your documents"}</label>
-        {!session.user.ai && !mod.notes_list.length && <p className="muted small">The Free plan teaches from your own documents. <a href={href(`/m/${mod.id}/material`)}>Add your notes first</a>, or <a href={href("/plans")}>upgrade</a> for AI teachers who can teach any topic.</p>}
+        {!session.user.ai && session.user.usage?.trial_left > 0 && <TrialToggle left={session.user.usage.trial_left} verify={session.user.usage.needs_verify} />}
+        {!session.user.ai && !mod.notes_list.length && !(session.user.usage?.trial_left > 0) && <p className="muted small">The Free plan teaches from your own documents. <a href={href(`/m/${mod.id}/material`)}>Add your notes first</a>, or <a href={href("/plans")}>upgrade</a> for AI teachers who can teach any topic.</p>}
         <div className="row">
           <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={`e.g. "${mod.next_topic ? prettyTopic(mod.next_topic) : "the main idea of chapter 2"}" or "solve 2x + 3 = 11"`} />
           <button className="btn primary" disabled={!ask.trim() || !session.ai_ready}>Start lesson</button>
@@ -108,6 +110,16 @@ function Learn({ mod, session }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function TrialToggle({ left, verify }) {
+  const [on, setOn] = useState(useTrialPref());
+  return (
+    <label className="check trial-toggle">
+      <input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); try { localStorage.setItem("eduagent_use_trial", e.target.checked ? "1" : "0"); } catch { /* ignore */ } }} />
+      <span>✨ Use my <b>{left} free AI lesson{left === 1 ? "" : "s"}</b> with Mia{verify ? " (confirm your email first)" : ""}. Untick to learn from your notes without AI and save them for later.</span>
+    </label>
   );
 }
 

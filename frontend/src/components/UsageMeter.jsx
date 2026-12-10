@@ -8,7 +8,7 @@ export default function UsageMeter({ usage, compact = false }) {
   if (usage.ai === false) return (
     <div className={`usage ${compact ? "compact" : ""}`}>
       <div className="usage-top">
-        <span><b>Free plan</b> · lessons and quizzes from your own documents (no AI)</span>
+        <span><b>Free plan</b> · {usage.trial_left > 0 ? <>✨ <b>{usage.trial_left}</b> free AI lesson{usage.trial_left === 1 ? "" : "s"} with Mia left, then </> : ""}lessons and quizzes from your own documents</span>
         <a href="#/plans">⭐ Get AI teachers</a>
       </div>
     </div>

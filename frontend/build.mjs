@@ -39,6 +39,9 @@ function writeIndex(metafile) {
     .replace("<!--CSS-->", css ? `<link rel="stylesheet" href="/assets/${css}">` : "")
     .replace("<!--JS-->", `<script type="module" src="/assets/${js}"></script>`);
   fs.writeFileSync(path.join(dist, "index.html"), html);
+  // static files served as-is: PWA manifest, service worker, icons
+  const pub = path.join(here, "public");
+  if (fs.existsSync(pub)) fs.cpSync(pub, dist, { recursive: true });
 }
 
 if (watch) {

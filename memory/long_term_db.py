@@ -168,6 +168,8 @@ def init_db():
     init_usage()
     from memory.upgrades import init_upgrades
     init_upgrades()
+    from memory.extras import init_extras
+    init_extras()
 
 
 def _add_column(cursor, table, column, decl):

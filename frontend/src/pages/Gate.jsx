@@ -12,6 +12,8 @@ export default function Auth({ mode = "login", signup = "open", onDone }) {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [level, setLevel] = useState("beginner");
+  const [agree, setAgree] = useState(false);
+  const ref = (() => { try { return localStorage.getItem("eduagent_ref") || ""; } catch { return ""; } })();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -19,7 +21,7 @@ export default function Auth({ mode = "login", signup = "open", onDone }) {
     e.preventDefault();
     setBusy(true); setErr("");
     try {
-      if (isSignup) await api.signup({ name, email, password, level, invite_code: code });
+      if (isSignup) await api.signup({ name, email, password, level, invite_code: code, ref, agree });
       else await api.login(email, password);
       await onDone();
       if (!location.hash.startsWith("#/m/")) navigate("/app");
@@ -47,11 +49,15 @@ export default function Auth({ mode = "login", signup = "open", onDone }) {
           {isSignup && (<>
             <label>Your general level</label>
             <div className="seg">{LEVELS.map((l) => <button type="button" key={l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>{l}</button>)}</div>
-            {signup === "code" && (<><label>Invite code</label>
+            {signup === "code" && !ref && (<><label>Invite code</label>
               <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="EduAgent is invite-only for now" /></>)}
+            {ref && <p className="ok-text small" style={{ marginTop: 10 }}>🎁 Invited by a friend: you'll both get bonus AI lessons.</p>}
+            <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+              <span>I'm 13 or older and I agree to the <a href={href("/terms")} target="_blank" rel="noreferrer">Terms</a> and <a href={href("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a>.</span></label>
           </>)}
           {err && <div className="error-text">{err}</div>}
-          <button className="btn primary block" disabled={busy || !email || !password || (isSignup && !name.trim())}>
+          {!isSignup && <p className="small" style={{ textAlign: "right", margin: "6px 0 0" }}><a href={href("/forgot")}>Forgot password?</a></p>}
+          <button className="btn primary block" disabled={busy || !email || !password || (isSignup && (!name.trim() || !agree))}>
             {busy ? "Please wait…" : isSignup ? "Create account →" : "Log in →"}
           </button>
         </>)}

@@ -1,3 +1,4 @@
+import { LegalLinks } from "./Legal.jsx";
 import LessonPlayer from "../components/LessonPlayer.jsx";
 import { href } from "../router.js";
 
@@ -112,7 +113,8 @@ export default function Landing({ session }) {
         <a className="btn primary lg" href={href(session?.user ? "/app" : "/signup")}>{cta} →</a>
       </section>
 
-      <footer className="lfoot"><span className="logo-mark">🖍️</span>Edu<b>Agent</b> · personal study tutor · powered by Claude</footer>
+      <footer className="lfoot"><span className="logo-mark">🖍️</span>Edu<b>Agent</b> · personal study tutor · powered by Claude
+        <LegalLinks site={session?.site} /></footer>
     </div>
   );
 }

@@ -44,7 +44,22 @@ def init_accounts():
         user_id TEXT NOT NULL,
         created_at TEXT,
         expires_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS user_tokens (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used INTEGER DEFAULT 0)""")
     conn.commit()
+    for col, typ in (("email_verified", "INTEGER DEFAULT 0"), ("referral_code", "TEXT"), ("referred_by", "TEXT"),
+                     ("bonus_lessons", "INTEGER DEFAULT 0"), ("pay_subscription_id", "TEXT"), ("pay_portal_url", "TEXT"),
+                     ("pay_status", "TEXT"), ("pay_renews_at", "TEXT"), ("billing_period", "TEXT")):
+        try:
+            conn.execute(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} {typ}" if USE_POSTGRES
+                         else f"ALTER TABLE users ADD COLUMN {col} {typ}")
+            conn.commit()
+        except Exception:
+            pass  # SQLite: column already exists
     conn.close()
 
 
@@ -73,10 +88,13 @@ def _user_row(r):
     if not r:
         return None
     return {"user_id": r[0], "email": r[1], "name": r[2], "is_admin": bool(r[3]), "plan": r[4] or "free",
-            "created_at": r[5]}
+            "created_at": r[5], "email_verified": bool(r[6]), "referral_code": r[7], "referred_by": r[8],
+            "bonus_lessons": int(r[9] or 0), "pay_subscription_id": r[10], "pay_portal_url": r[11],
+            "pay_status": r[12], "pay_renews_at": r[13], "billing_period": r[14] or "monthly"}
 
 
-_COLS = "user_id, email, name, is_admin, plan, created_at"
+_COLS = ("user_id, email, name, is_admin, plan, created_at, email_verified, referral_code, referred_by, "
+         "bonus_lessons, pay_subscription_id, pay_portal_url, pay_status, pay_renews_at, billing_period")
 
 
 def count_users() -> int:
@@ -98,6 +116,108 @@ def set_plan(user_id: str, plan: str):
     conn.execute("UPDATE users SET plan=? WHERE user_id=?", (plan, user_id))
     conn.commit()
     conn.close()
+
+
+def get_user_by_email(email: str):
+    conn = _connect()
+    r = conn.execute(f"SELECT {_COLS} FROM users WHERE email=?", ((email or "").strip().lower(),)).fetchone()
+    conn.close()
+    return _user_row(r)
+
+
+def update_user(user_id: str, **fields):
+    allowed = {"plan", "email_verified", "referred_by", "bonus_lessons", "pay_subscription_id", "pay_portal_url",
+               "pay_status", "pay_renews_at", "billing_period"}
+    fields = {k: v for k, v in fields.items() if k in allowed}
+    if not fields:
+        return
+    conn = _connect()
+    conn.execute(f"UPDATE users SET {', '.join(k + '=?' for k in fields)} WHERE user_id=?", (*fields.values(), user_id))
+    conn.commit()
+    conn.close()
+
+
+def add_bonus_lessons(user_id: str, n: int):
+    conn = _connect()
+    conn.execute("UPDATE users SET bonus_lessons=COALESCE(bonus_lessons, 0)+? WHERE user_id=?", (int(n), user_id))
+    conn.commit()
+    conn.close()
+
+
+def ensure_referral_code(user_id: str) -> str:
+    u = get_user(user_id)
+    if u and u.get("referral_code"):
+        return u["referral_code"]
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+    for _ in range(10):
+        code = "".join(secrets.choice(alphabet) for _ in range(7))
+        conn = _connect()
+        taken = conn.execute("SELECT 1 FROM users WHERE referral_code=?", (code,)).fetchone()
+        if not taken:
+            conn.execute("UPDATE users SET referral_code=? WHERE user_id=?", (code, user_id))
+            conn.commit()
+            conn.close()
+            return code
+        conn.close()
+    raise AccountError("Couldn't make a referral code. Try again.")
+
+
+def user_by_referral(code: str):
+    code = (code or "").strip().lower()
+    if not code:
+        return None
+    conn = _connect()
+    r = conn.execute(f"SELECT {_COLS} FROM users WHERE referral_code=?", (code,)).fetchone()
+    conn.close()
+    return _user_row(r)
+
+
+def count_referrals(user_id: str) -> int:
+    conn = _connect()
+    n = conn.execute("SELECT COUNT(*) FROM users WHERE referred_by=?", (user_id,)).fetchone()[0]
+    conn.close()
+    return int(n)
+
+
+def set_password(user_id: str, new: str):
+    if len(new or "") < MIN_PASSWORD:
+        raise AccountError(f"Password must be at least {MIN_PASSWORD} characters.")
+    conn = _connect()
+    conn.execute("UPDATE users SET password_hash=? WHERE user_id=?", (hash_password(new), user_id))
+    conn.commit()
+    conn.close()
+
+
+# ---------------------------------------------------------------- one-time links (password reset, email verification)
+TOKEN_HOURS = {"reset": 2, "verify": 72}
+
+
+def create_token(user_id: str, kind: str) -> str:
+    token = secrets.token_urlsafe(32)
+    conn = _connect()
+    conn.execute("UPDATE user_tokens SET used=1 WHERE user_id=? AND kind=? AND used=0", (user_id, kind))
+    conn.execute("INSERT INTO user_tokens (token_hash, user_id, kind, expires_at, used) VALUES (?, ?, ?, ?, 0)",
+                 (_token_hash(token), user_id, kind,
+                  (datetime.now() + timedelta(hours=TOKEN_HOURS.get(kind, 2))).isoformat()))
+    conn.commit()
+    conn.close()
+    return token
+
+
+def use_token(token: str, kind: str):
+    """Return the user_id if the link is valid (and mark it used), else None."""
+    if not token:
+        return None
+    conn = _connect()
+    r = conn.execute("SELECT user_id, expires_at, used FROM user_tokens WHERE token_hash=? AND kind=?",
+                     (_token_hash(token), kind)).fetchone()
+    if not r or r[2] or r[1] < datetime.now().isoformat():
+        conn.close()
+        return None
+    conn.execute("UPDATE user_tokens SET used=1 WHERE token_hash=?", (_token_hash(token),))
+    conn.commit()
+    conn.close()
+    return r[0]
 
 
 def get_user(user_id: str):
@@ -180,7 +300,8 @@ def delete_user(user_id: str):
     for m in list_modules(owner_id=user_id):
         delete_module(m["module_id"])
     conn = _connect()
-    for table, col in (("user_sessions", "user_id"), ("usage_events", "user_id"), ("upgrade_requests", "user_id"), ("quiz_attempts", "student_id"), ("sessions", "student_id"),
+    for table, col in (("user_sessions", "user_id"), ("user_tokens", "user_id"), ("usage_events", "user_id"),
+                       ("upgrade_requests", "user_id"), ("feedback", "user_id"), ("saved_lessons", "owner_id"), ("quiz_attempts", "student_id"), ("sessions", "student_id"),
                        ("module_progress", "student_id"), ("students", "student_id"), ("users", "user_id")):
         conn.execute(f"DELETE FROM {table} WHERE {col}=?", (user_id,))
     conn.commit()

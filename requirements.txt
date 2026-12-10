@@ -19,3 +19,4 @@ wikipedia-api
 python-dotenv
 numpy
 psycopg[binary]
+sentry-sdk

@@ -326,3 +326,29 @@ label { display: block; font-weight: 600; font-size: .9rem; margin: 14px 0 6px; 
   .topbar .btn.sm { padding: 6px 8px; font-size: .8rem; }
   .topbar .logo { font-size: 1.25rem; }
 }
+
+/* launch features */
+.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: .9rem; color: var(--muted); cursor: pointer; }
+.check input { width: auto; margin-top: 3px; accent-color: var(--yellow); }
+.trial-toggle { margin-top: 10px; }
+.verify-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.app-foot { text-align: center; padding: 26px 16px 70px; }
+.legal-links a { color: var(--muted); }
+.legal { max-width: 760px; }
+.legal h3 { margin-top: 1.6em; }
+.legal p, .legal li { line-height: 1.65; }
+.feedback-fab { position: fixed; right: 18px; bottom: 18px; z-index: 40; background: var(--card); color: var(--text, #f4f1e6);
+  border: 1px solid var(--line); border-radius: 999px; padding: 9px 15px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.feedback-fab:hover { border-color: var(--yellow); }
+.invite-box { background: rgba(0,0,0,.18); border: 1px dashed var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+.invite-box input { font-size: .85rem; }
+.period-toggle { display: flex; justify-content: center; gap: 0; margin: -6px auto 22px; width: max-content; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.period-toggle button { background: none; border: 0; color: var(--muted); padding: 7px 16px; border-radius: 999px; font-weight: 600; cursor: pointer; }
+.period-toggle button.on { background: var(--yellow); color: #101613; }
+.save-tag { font-size: .7rem; margin-left: 4px; }
+.admin-two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 16px; }
+.funnel-row { display: grid; grid-template-columns: 150px 1fr 40px; gap: 10px; align-items: center; margin: 6px 0; font-size: .9rem; }
+.funnel-row .usage-bar { margin: 0; }
+.funnel-row b { text-align: right; }
+.setup-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .9rem; }
+@media (max-width: 900px) { .admin-two { grid-template-columns: 1fr; } }

@@ -20,6 +20,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+if os.environ.get("SENTRY_DSN"):          # error alerts (optional): https://sentry.io
+    try:
+        import sentry_sdk
+        sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], traces_sample_rate=0.0, send_default_pii=False)
+    except Exception as _e:
+        print(f"Sentry not started: {_e}")
+
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
@@ -34,7 +41,10 @@ from memory.long_term_db import (
     list_modules, get_module, create_module, update_module, delete_module, get_module_topics, set_module_topics,
     get_learner_profile, set_active_module, save_session, USE_POSTGRES,
 )
-from memory import accounts, usage, upgrades
+from memory import accounts, usage, upgrades, extras
+import emailer
+import payments
+from payments import PaymentError
 from memory.accounts import AccountError
 import plans
 from plans import LimitReached
@@ -54,6 +64,11 @@ MAX_UPLOAD = 25 * 1024 * 1024       # 25 MB per file
 # SIGNUP_CODE (or the old APP_PASSWORD) is the code. OPEN_SIGNUPS=true removes the requirement.
 SIGNUP_CODE = os.environ.get("SIGNUP_CODE") or os.environ.get("APP_PASSWORD", "")
 OPEN_SIGNUPS = os.environ.get("OPEN_SIGNUPS", "").lower() in ("1", "true", "yes")
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")          # e.g. https://eduagent.app (used in email links)
+SITE = {"company": os.environ.get("COMPANY_NAME", "EduAgent"),
+        "support_email": os.environ.get("SUPPORT_EMAIL", ""),
+        "plausible": os.environ.get("PLAUSIBLE_DOMAIN", ""),
+        "refund_days": int(os.environ.get("REFUND_DAYS", "7") or 7)}
 
 _quizzes = {}                       # quiz_id -> quiz (kept in memory until submitted)
 _attempts = defaultdict(deque)      # rate limiting: key -> recent failure times
@@ -114,7 +129,7 @@ def api(fn):
         try:
             result = await fn(request)
             return result if isinstance(result, Response) else JSONResponse(result)
-        except (ApiError, AccountError) as e:
+        except (ApiError, AccountError, PaymentError) as e:
             return JSONResponse({"error": str(e)}, status_code=getattr(e, "status", 400))
         except LimitReached as e:
             return JSONResponse({"error": str(e), "limit": e.code}, status_code=402)
@@ -128,17 +143,38 @@ def _uid(request: Request) -> str:
     return request.state.user["user_id"]
 
 
-def _need_ai(request: Request = None, enforce: bool = True):
+def _need_ai(request: Request = None, enforce: bool = True, feature: str = None):
     """AI must be configured; if enforce, the user must also have allowance left (raises LimitReached)."""
     if not llm.ai_ready():
         raise ApiError("No AI key is set. Add ANTHROPIC_API_KEY in Railway → tutor → Variables.", 503)
     if enforce and request is not None:
-        plans.check(request.state.user)
+        plans.check(request.state.user, feature)
 
 
 async def _ai(request: Request, feature: str, fn, *args):
     """Run an AI-using function in a worker thread, billing every model call to this user and feature."""
     return await run_in_threadpool(llm.tracked, _uid(request), feature, fn, *args)
+
+
+def _base_url(request: Request) -> str:
+    if PUBLIC_URL:
+        return PUBLIC_URL
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    return f"{proto}://{request.headers.get('host') or request.url.netloc}"
+
+
+def _send_verify(request: Request, user: dict):
+    if user.get("email_verified") or not emailer.enabled():
+        return
+    link = f"{_base_url(request)}/#/verify?token={accounts.create_token(user['user_id'], 'verify')}"
+    emailer.send_verify(user["email"], user["name"], link)
+
+
+def _reward_referral(user: dict):
+    """Both people get bonus AI lessons once the new account is confirmed (or at sign-up if email isn't set up)."""
+    if user.get("referred_by") and plans.REFERRAL_BONUS > 0:
+        accounts.add_bonus_lessons(user["user_id"], plans.REFERRAL_BONUS)
+        accounts.add_bonus_lessons(user["referred_by"], plans.REFERRAL_BONUS)
 
 
 def _module_or_404(module_id: str, user_id: str) -> dict:
@@ -184,7 +220,12 @@ def _me(user: dict) -> dict:
     return {"id": user["user_id"], "name": user["name"], "email": user["email"], "plan": user["plan"],
             "is_admin": user["is_admin"], "level": st.get("level", "beginner"), "quiz_length": st.get("quiz_length", 5),
             "usage": plans.summary(user), "ai": plans.ai_allowed(user),
-            "pending_request": upgrades.pending_for(user["user_id"])}
+            "pending_request": upgrades.pending_for(user["user_id"]),
+            "email_verified": user.get("email_verified", False), "email_enabled": emailer.enabled(),
+            "referral_code": user.get("referral_code") or accounts.ensure_referral_code(user["user_id"]),
+            "referrals": accounts.count_referrals(user["user_id"]), "referral_bonus": plans.REFERRAL_BONUS,
+            "billing": {"period": user.get("billing_period", "monthly"), "status": user.get("pay_status"),
+                        "renews_at": user.get("pay_renews_at"), "portal": user.get("pay_portal_url")}}
 
 
 # ---------------------------------------------------------------- session & accounts
@@ -195,6 +236,8 @@ async def session(request: Request):
         "signup": _signup_mode(),
         "ai_ready": llm.ai_ready(), "provider": llm.PROVIDER,
         "storage": "postgres" if USE_POSTGRES else "sqlite",
+        "site": {**SITE, "email_enabled": emailer.enabled(), "payments": payments.enabled(),
+                 "trial": plans.FREE_AI_TRIAL, "referral_bonus": plans.REFERRAL_BONUS},
     })
 
 
@@ -206,13 +249,26 @@ async def signup(request: Request):
     mode = _signup_mode()
     if mode == "closed":
         return JSONResponse({"error": "Sign-ups are closed right now."}, status_code=403)
-    if mode == "code" and not hmac.compare_digest(str(d.get("invite_code", "")).strip(), SIGNUP_CODE):
+    referrer = accounts.user_by_referral(str(d.get("ref", "")))
+    if mode == "code" and not referrer and not hmac.compare_digest(str(d.get("invite_code", "")).strip(), SIGNUP_CODE):
         _record_failure("signup:" + ip)
         return JSONResponse({"error": "That invite code isn't right."}, status_code=403)
+    if accounts.count_users() > 0 and not d.get("agree"):
+        return JSONResponse({"error": "Please confirm you're 13 or older and agree to the Terms and Privacy Policy."},
+                            status_code=400)
     try:
         user = await run_in_threadpool(accounts.create_user, d.get("name"), d.get("email"), d.get("password", ""))
     except AccountError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
+    if referrer:
+        accounts.update_user(user["user_id"], referred_by=referrer["user_id"])
+        user = accounts.get_user(user["user_id"])
+        if not emailer.enabled():
+            _reward_referral(user)
+    if user.get("is_admin"):
+        accounts.update_user(user["user_id"], email_verified=1)
+        user = accounts.get_user(user["user_id"])
+    await run_in_threadpool(_send_verify, request, user)
     if d.get("level") in ("beginner", "intermediate", "advanced"):
         set_student_level(user["user_id"], d["level"])
     token = await run_in_threadpool(accounts.create_session, user["user_id"])
@@ -239,6 +295,61 @@ async def login(request: Request):
     return resp
 
 
+async def forgot(request: Request):
+    d = await _json(request)
+    email = str(d.get("email", "")).strip().lower()
+    ip = request.client.host if request.client else "?"
+    if _rate_limited("forgot:" + ip, limit=5, window=3600):
+        return JSONResponse({"error": "Too many requests. Try again later."}, status_code=429)
+    _record_failure("forgot:" + ip)
+    user = await run_in_threadpool(accounts.get_user_by_email, email)
+    if user:
+        link = f"{_base_url(request)}/#/reset?token={accounts.create_token(user['user_id'], 'reset')}"
+        await run_in_threadpool(emailer.send_reset, user["email"], user["name"], link)
+    # same answer either way, so this can't be used to find out who has an account
+    return JSONResponse({"ok": True, "email_enabled": emailer.enabled()})
+
+
+async def reset_password(request: Request):
+    d = await _json(request)
+    uid = await run_in_threadpool(accounts.use_token, str(d.get("token", "")), "reset")
+    if not uid:
+        return JSONResponse({"error": "This reset link has expired or was already used. Ask for a new one."},
+                            status_code=400)
+    try:
+        await run_in_threadpool(accounts.set_password, uid, str(d.get("password", "")))
+    except AccountError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    accounts.end_all_sessions(uid)
+    accounts.update_user(uid, email_verified=1)        # they proved they own the inbox
+    token = await run_in_threadpool(accounts.create_session, uid)
+    resp = JSONResponse({"user": _me(accounts.get_user(uid))})
+    _set_session_cookie(request, resp, token)
+    return resp
+
+
+async def verify_email(request: Request):
+    d = await _json(request)
+    uid = await run_in_threadpool(accounts.use_token, str(d.get("token", "")), "verify")
+    if not uid:
+        return JSONResponse({"error": "This link has expired or was already used."}, status_code=400)
+    user = accounts.get_user(uid)
+    if user and not user.get("email_verified"):
+        accounts.update_user(uid, email_verified=1)
+        _reward_referral(user)
+    return JSONResponse({"ok": True})
+
+
+@api
+async def resend_verify(request: Request):
+    user = request.state.user
+    if _rate_limited("verify:" + user["user_id"], limit=3, window=3600):
+        raise ApiError("Please wait a while before asking again.", 429)
+    _record_failure("verify:" + user["user_id"])
+    await run_in_threadpool(_send_verify, request, user)
+    return {"ok": True}
+
+
 async def logout(request: Request):
     await run_in_threadpool(accounts.end_session, request.cookies.get(COOKIE, ""))
     resp = JSONResponse({"ok": True})
@@ -253,6 +364,7 @@ async def me(request: Request):
         d = await _json(request)
         if not accounts.authenticate(user["email"], str(d.get("password", ""))):
             raise ApiError("Enter your password to delete your account.", 403)
+        await run_in_threadpool(payments.cancel, accounts.get_user(uid) or {})
         await run_in_threadpool(accounts.delete_user, uid)
         resp = JSONResponse({"ok": True})
         resp.delete_cookie(COOKIE)
@@ -350,6 +462,7 @@ async def draft_topics(request: Request):
 
 # ---------------------------------------------------------------- notes
 async def _reindex(mid):
+    extras.forget_module_lessons(mid)       # notes changed, so saved lessons may be out of date
     try:
         return await run_in_threadpool(rebuild_module_index, mid)
     except Exception as e:
@@ -439,9 +552,13 @@ async def lesson(request: Request):
     if not topic and not req:
         raise ApiError("What should the lesson be about?")
     user = request.state.user
-    if not plans.ai_allowed(user):                       # Free: teach from the documents, no AI
+    use_ai = d.get("mode") != "notes" and plans.ai_now(user, "lesson") and llm.ai_ready()
+    if not use_ai:                                      # Free: teach from the documents, no AI
         from agents.doc_teacher import doc_lesson, has_documents
         if not await run_in_threadpool(has_documents, mid):
+            if d.get("mode") != "notes" and plans.trial_left(user) > 0 and plans.needs_verify(user):
+                raise LimitReached("Confirm your email to unlock your free AI lessons with Mia (we sent you a link), "
+                                   "or add your notes and I'll teach from them.", "verify")
             raise LimitReached("On the Free plan I teach from your own documents. Add notes in the Material tab "
                                "first, or upgrade for AI teachers who can teach any topic.", "no_notes")
         try:
@@ -451,12 +568,22 @@ async def lesson(request: Request):
         save_session(uid, mid, lesson_data["topic"], f"Notes lesson: {lesson_data['title']}")
         return {"lesson": lesson_data}
     tid = m.get("teacher_id") or DEFAULT_TEACHER
-    if not plans.teacher_allowed(user, tid):
+    trial = not plans.ai_allowed(user)
+    if not trial and not plans.teacher_allowed(user, tid):
         raise LimitReached(f"{TEACHERS[tid]['name']} teaches on the {plans.cheapest_plan_for(tid)} plan and above. "
                            f"Switch this module to Mia in Settings, or upgrade.", "teacher")
-    _need_ai(request)
+    if topic and not req and not d.get("fresh"):        # replay a saved lesson: no tokens
+        saved = await run_in_threadpool(extras.get_lesson, mid, topic, tid)
+        if saved:
+            save_session(uid, mid, saved["topic"], f"Replayed lesson: {saved['title']}")
+            return {"lesson": {**saved, "saved": True}}
+    _need_ai(request, feature="lesson")
     lesson_data = await _ai(request, "lesson", build_lesson, mid, topic, uid, req)
+    if topic and not req:
+        await run_in_threadpool(extras.save_lesson, uid, mid, topic, tid, lesson_data)
     save_session(uid, mid, lesson_data["topic"], f"Blackboard lesson: {lesson_data['title']}")
+    if trial:
+        lesson_data = {**lesson_data, "trial_left": plans.trial_left(accounts.get_user(uid))}
     return {"lesson": lesson_data}
 
 
@@ -469,7 +596,7 @@ async def lesson_ask(request: Request):
     q = str(d.get("question", "")).strip()
     if not q:
         raise ApiError("Type your question.")
-    _need_ai(request)
+    _need_ai(request, feature="lesson_ask")
     steps = await _ai(request, "lesson_ask", answer_in_lesson, mid, str(d.get("title", "")), d.get("steps", []) or [], q)
     return {"steps": steps}
 
@@ -591,8 +718,12 @@ async def plans_info(request: Request):
     user = request.state.user
     if request.method == "GET":
         return {"plans": plans.public_plans(), "current": user.get("plan") or "free", "is_admin": user["is_admin"],
+                "period": user.get("billing_period", "monthly"),
                 "pending": upgrades.pending_for(user["user_id"]),
-                "payment": {"instructions": PAYMENT_INSTRUCTIONS, "link": PAYMENT_LINK}}
+                "payment": {"instructions": PAYMENT_INSTRUCTIONS, "link": PAYMENT_LINK,
+                            "online": {f"{k}:{p}": payments.available(k, p) for k in ("plus", "pro", "premium")
+                                       for p in ("monthly", "yearly")},
+                            "portal": user.get("pay_portal_url")}}
     if request.method == "DELETE":
         p = upgrades.pending_for(user["user_id"])
         if p:
@@ -604,9 +735,68 @@ async def plans_info(request: Request):
         raise ApiError("Pick a plan.")
     if plan == (user.get("plan") or "free"):
         raise ApiError("You're already on that plan.")
-    req = upgrades.create(user["user_id"], plan, str(d.get("note") or ""))
-    print(f"[plans] {user['email']} asked for {plan}", flush=True)
+    period = "yearly" if d.get("period") == "yearly" else "monthly"
+    req = upgrades.create(user["user_id"], plan, str(d.get("note") or ""), period)
+    print(f"[plans] {user['email']} asked for {plan} ({period})", flush=True)
     return {"pending": req}
+
+
+@api
+async def plans_checkout(request: Request):
+    d = await _json(request)
+    plan, period = d.get("plan"), ("yearly" if d.get("period") == "yearly" else "monthly")
+    if plan not in ("plus", "pro", "premium"):
+        raise ApiError("Pick a plan.")
+    url = await run_in_threadpool(payments.checkout_url, request.state.user, plan, period, _base_url(request))
+    return {"url": url}
+
+
+async def payments_webhook(request: Request):
+    body = await request.body()
+    try:
+        event = payments.verify(body, request.headers.get("x-signature", ""))
+    except PaymentError as e:
+        print(f"[payments] webhook rejected: {e}", flush=True)
+        return JSONResponse({"error": str(e)}, status_code=400)
+    try:
+        result = await run_in_threadpool(payments.handle, event)
+    except Exception:
+        traceback.print_exc()
+        return JSONResponse({"error": "handler failed"}, status_code=500)
+    return JSONResponse({"ok": True, "result": result})
+
+
+# ---------------------------------------------------------------- feedback, health, client errors
+@api
+async def feedback(request: Request):
+    d = await _json(request)
+    msg = str(d.get("message", "")).strip()
+    if len(msg) < 3:
+        raise ApiError("Write a few words first.")
+    if _rate_limited("fb:" + _uid(request), limit=10, window=3600):
+        raise ApiError("Thanks! That's plenty for now.", 429)
+    _record_failure("fb:" + _uid(request))
+    extras.add_feedback(_uid(request), msg, str(d.get("page", "")))
+    print(f"[feedback] {request.state.user['email']}: {msg[:120]}", flush=True)
+    return {"ok": True}
+
+
+async def health(request: Request):
+    try:
+        await run_in_threadpool(accounts.count_users)
+        return JSONResponse({"ok": True, "db": "ok", "ai": llm.ai_ready()})
+    except Exception as e:
+        return JSONResponse({"ok": False, "db": str(e)[:200]}, status_code=503)
+
+
+async def client_error(request: Request):
+    ip = request.client.host if request.client else "?"
+    if not _rate_limited("cerr:" + ip, limit=20, window=3600):
+        _record_failure("cerr:" + ip)
+        d = await _json(request)
+        print(f"[client-error] {str(d.get('message', ''))[:300]} @ {str(d.get('page', ''))[:120]} "
+              f"{str(d.get('stack', ''))[:500]}", flush=True)
+    return JSONResponse({"ok": True})
 
 
 # ---------------------------------------------------------------- usage & admin
@@ -634,6 +824,9 @@ async def admin_users(request: Request):
                                       for k, v in plans.PLANS.items()},
             "today_spend": round(usage.today_spend_all(), 4), "daily_budget": plans.DAILY_BUDGET_USD,
             "month_spend": round(sum(m.get("cost", 0) for m in month.values()), 4), "signup": _signup_mode(),
+            "funnel": extras.funnel(), "feedback": extras.list_feedback(30),
+            "keys": {"email": emailer.enabled(), "payments": payments.enabled(), "sentry": bool(os.environ.get("SENTRY_DSN")),
+                     "analytics": bool(SITE["plausible"]), "public_url": PUBLIC_URL or None},
             "requests": [{**r, "user": next(({"name": u["name"], "email": u["email"], "plan": u["plan"]}
                                              for u in users if u["user_id"] == r["user_id"]), None)}
                          for r in upgrades.list_pending()]}
@@ -652,6 +845,23 @@ async def admin_user(request: Request):
     p = upgrades.pending_for(request.path_params["uid"])
     if p and p["plan"] == plan:
         upgrades.resolve(p["id"], "activated")
+    return {"ok": True}
+
+
+@api
+async def admin_reset_link(request: Request):
+    _require_admin(request)
+    u = accounts.get_user(request.path_params["uid"])
+    if not u:
+        raise ApiError("User not found.", 404)
+    return {"link": f"{_base_url(request)}/#/reset?token={accounts.create_token(u['user_id'], 'reset')}",
+            "expires_hours": accounts.TOKEN_HOURS["reset"]}
+
+
+@api
+async def admin_feedback(request: Request):
+    _require_admin(request)
+    extras.mark_feedback(request.path_params["fid"], bool((await _json(request)).get("done", True)))
     return {"ok": True}
 
 
@@ -687,7 +897,10 @@ async def lifespan(app):
           f"AI={llm.PROVIDER if llm.ai_ready() else 'NOT SET'} · accounts={accounts.count_users()} · "
           f"signups={_signup_mode()} · daily cap=${plans.DAILY_BUDGET_USD:g} · "
           f"plans: " + ", ".join(f"{plans.PLANS[k]['name']} {plans.PLANS[k]['price']} (AI ${plans.PLANS[k]['monthly_usd']:g})"
-                                 for k in plans.PUBLIC_PLANS), flush=True)
+                                 for k in plans.PUBLIC_PLANS) +
+          f" · free AI trial={plans.FREE_AI_TRIAL} · email={'on' if emailer.enabled() else 'off'} · "
+          f"payments={'on' if payments.enabled() else 'manual'} · sentry={'on' if os.environ.get('SENTRY_DSN') else 'off'}",
+          flush=True)
     yield
 
 
@@ -697,6 +910,17 @@ routes = [
     Route("/api/auth/signup", signup, methods=["POST"]),
     Route("/api/auth/login", login, methods=["POST"]),
     Route("/api/auth/logout", logout, methods=["POST"]),
+    Route("/api/auth/forgot", forgot, methods=["POST"]),
+    Route("/api/auth/reset", reset_password, methods=["POST"]),
+    Route("/api/auth/verify", verify_email, methods=["POST"]),
+    Route("/api/auth/resend", resend_verify, methods=["POST"]),
+    Route("/api/health", health),
+    Route("/api/client-error", client_error, methods=["POST"]),
+    Route("/api/feedback", feedback, methods=["POST"]),
+    Route("/api/plans/checkout", plans_checkout, methods=["POST"]),
+    Route("/api/payments/webhook", payments_webhook, methods=["POST"]),
+    Route("/api/admin/users/{uid}/reset-link", admin_reset_link, methods=["POST"]),
+    Route("/api/admin/feedback/{fid}", admin_feedback, methods=["POST"]),
     Route("/api/me", me, methods=["GET", "PATCH", "DELETE"]),
     Route("/api/teachers", teachers),
     Route("/api/usage", my_usage),
@@ -719,6 +943,14 @@ routes = [
     Route(M + "/chat", chat, methods=["POST"]),
     Route(M + "/report", report, methods=["GET"]),
 ]
+for _name, _type in (("manifest.webmanifest", "application/manifest+json"), ("sw.js", "text/javascript")):
+    def _static(request, _n=_name, _t=_type):
+        path = os.path.join(DIST, _n)
+        return FileResponse(path, media_type=_t, headers={"Cache-Control": "no-cache"}) if os.path.exists(path) \
+            else Response(status_code=404)
+    routes.append(Route("/" + _name, _static))
+if os.path.isdir(os.path.join(DIST, "icons")):
+    routes.append(Mount("/icons", StaticFiles(directory=os.path.join(DIST, "icons")), name="icons"))
 if os.path.isdir(os.path.join(DIST, "assets")):
     routes.append(Mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets"))
 routes.append(Route("/{path:path}", spa))

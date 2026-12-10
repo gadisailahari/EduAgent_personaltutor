@@ -81,6 +81,12 @@ Every Claude call is metered (tokens and dollar cost) per user and per feature i
 When someone runs out, AI actions return a friendly "allowance reached" message (HTTP 402); their notes, progress and quiz
 submissions keep working. Admins see everyone's spend and can change plans in the admin console.
 
+### Launch features
+Password reset and email confirmation, 3 free AI lessons for new Free accounts, referral links with bonus lessons,
+saved lessons (replaying a topic costs no tokens), yearly plans, online payments through Lemon Squeezy, Terms /
+Privacy / Refunds pages, a feedback button, a sign-up → paying funnel in the admin console, `/api/health`,
+error reporting, and install-to-phone (PWA). See **LAUNCH.md** for the keys that switch each one on.
+
 ### Two links
 - **Students:** `https://<your-app>/`, for signing up, learning, quizzes and progress.
 - **Admin:** `https://<your-app>/admin`, a separate sign-in for the admin account only. Student accounts are refused there,
