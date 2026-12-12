@@ -27,18 +27,18 @@
 .lp-hero { display: grid; grid-template-columns: 1.02fr 1fr; gap: clamp(24px, 4vw, 64px); align-items: center;
   padding: clamp(40px, 7vw, 96px) clamp(16px, 4vw, 48px) clamp(56px, 7vw, 96px); max-width: 1320px; margin: 0 auto; min-height: min(88vh, 880px); }
 .lp .dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.lp .glow { position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none; opacity: .5; animation: glowdrift 16s ease-in-out infinite alternate; }
+.lp .glow { position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none; opacity: .5; animation: none; }
 .lp .glow.g1 { width: 420px; height: 420px; background: rgba(159,240,196,.18); top: -60px; right: 8%; }
 .lp .glow.g2 { width: 360px; height: 360px; background: rgba(246,226,122,.12); bottom: -40px; left: 10%; animation-delay: -6s; }
 @keyframes glowdrift { to { transform: translate(40px, 30px) scale(1.15); } }
 .lp .float-eqs { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .lp .float-eqs span { position: absolute; font-family: var(--chalkfont); color: rgba(244,241,230,.13); font-size: clamp(1.1rem, 2vw, 1.7rem);
-  transform: rotate(var(--r)); animation: floaty var(--t) ease-in-out infinite alternate; pointer-events: none; white-space: nowrap; }
+  transform: rotate(var(--r)); pointer-events: none; white-space: nowrap; }
 @keyframes floaty { to { transform: rotate(var(--r)) translateY(-14px); } }
 .lp .hero-copy { position: relative; z-index: 2; }
 .lp .pill-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 999px; font-size: .85rem; font-weight: 600;
   color: var(--yellow); background: rgba(246,226,122,.08); border: 1px solid rgba(246,226,122,.25); }
-.lp .pill-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 0 rgba(159,240,196,.7); animation: ping 1.8s infinite; }
+.lp .pill-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 0 rgba(159,240,196,.7); animation: ping 3s infinite; }
 @keyframes ping { 70% { box-shadow: 0 0 0 9px rgba(159,240,196,0); } 100% { box-shadow: 0 0 0 0 rgba(159,240,196,0); } }
 .lp-hero h1 { font-size: clamp(2.4rem, 5.4vw, 4.4rem); line-height: 1.04; margin: 18px 0 18px; position: relative; color: #fff; }
 .lp .rot { position: relative; display: inline-grid; vertical-align: bottom; color: var(--yellow); font-family: var(--hand); font-size: 1.18em; line-height: 1; }
@@ -55,7 +55,7 @@
 .lp .trust { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 22px; color: var(--muted); font-size: .9rem; }
 .lp .btn.shine { position: relative; overflow: hidden; }
 .lp .btn.shine::after { content: ""; position: absolute; inset: 0; transform: translateX(-120%) skewX(-20deg);
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: shine 3.6s 1.5s infinite; }
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: shine 9s 2.5s infinite; }
 @keyframes shine { 0% { transform: translateX(-120%) skewX(-20deg); } 30%, 100% { transform: translateX(220%) skewX(-20deg); } }
 .lp .btn.lg { transition: transform .2s, box-shadow .2s; }
 .lp .btn.primary.lg:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(246,226,122,.25); }
@@ -69,9 +69,9 @@
 .lp .chrome-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(244,241,230,.15); }
 .lp .float-chip { position: absolute; z-index: 3; padding: 9px 14px; border-radius: 14px; font-size: .85rem; font-weight: 600; white-space: nowrap;
   background: rgba(24,33,29,.86); border: 1px solid var(--line-2); backdrop-filter: blur(10px); box-shadow: 0 12px 30px rgba(0,0,0,.45);
-  animation: bob 5s ease-in-out infinite; }
+  animation: bob 9s ease-in-out infinite; }
 .lp .float-chip .ok { color: var(--mint); }
-.lp .float-chip.c1 { top: -20px; right: 22px; animation-delay: -1s; }
+.lp .float-chip.c1 { top: -20px; right: 22px; }
 .lp .float-chip.c2 { bottom: 16%; right: -26px; animation-delay: -2.5s; }
 .lp .float-chip.c3 { bottom: -16px; left: 18%; animation-delay: -4s; }
 @keyframes bob { 50% { transform: translateY(-10px); } }/* marquee */
@@ -79,7 +79,7 @@
 
 .lp .marquee { border-block: 1px solid var(--line); background: rgba(0,0,0,.18); overflow: hidden; padding: 16px 0;
   mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
-.lp .marquee-track { display: flex; width: max-content; animation: marquee 48s linear infinite; }
+.lp .marquee-track { display: flex; width: max-content; animation: marquee 90s linear infinite; }
 .lp .marquee:hover .marquee-track { animation-play-state: paused; }
 .lp .marquee-track span { font-family: var(--chalkfont); font-size: 1.35rem; color: var(--chalk-2); padding: 0 18px; white-space: nowrap; display: flex; align-items: center; gap: 36px; }
 .lp .marquee-track i { font-style: normal; color: var(--yellow); font-size: .9rem; }
@@ -203,7 +203,7 @@
 .lp .viz-voice { display: grid; place-items: center; }
 .lp .wave { display: flex; gap: 5px; align-items: center; height: 70px; }
 .lp .wave i { width: 6px; height: 100%; border-radius: 4px; background: linear-gradient(180deg, var(--yellow), var(--mint));
-  animation: eq 1s ease-in-out infinite alternate; animation-delay: calc(var(--k) * -73ms); }
+  animation: eq 1.8s ease-in-out infinite alternate; animation-delay: calc(var(--k) * -110ms); }
 .lp .viz-chat { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 16px; }
 .lp .cb { padding: 9px 13px; border-radius: 14px; font-size: .86rem; max-width: 88%; opacity: 0; }
 .lp .cb.me { align-self: flex-end; background: var(--yellow); color: #101613; border-bottom-right-radius: 4px; }
@@ -211,8 +211,8 @@
 .lp .bcard.in .cb.me { animation: pop .5s .4s cubic-bezier(.3,1.5,.5,1) forwards; }
 .lp .bcard.in .cb.them { animation: pop .5s 1.2s cubic-bezier(.3,1.5,.5,1) forwards; }
 .lp .viz-files { display: flex; flex-direction: column; justify-content: center; gap: 14px; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
-.lp .files-row { display: flex; gap: 12px; width: max-content; animation: marquee 22s linear infinite; }
-.lp .files-row.r2 { animation-direction: reverse; animation-duration: 26s; }
+.lp .files-row { display: flex; gap: 12px; width: max-content; animation: marquee 50s linear infinite; }
+.lp .files-row.r2 { animation-direction: reverse; animation-duration: 60s; }
 .lp .files-row span { padding: 9px 14px; border-radius: 12px; background: rgba(244,241,230,.08); border: 1px solid rgba(244,241,230,.12); white-space: nowrap; font-size: .9rem; }
 .lp .files-row span:nth-child(odd) { background: rgba(246,226,122,.08); }
 .lp .viz-ring { display: grid; place-items: center; }

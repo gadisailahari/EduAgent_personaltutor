@@ -33,9 +33,7 @@ function cube() {
 }
 
 const SHAPES = [
-  { geo: icosahedron(), x: 0.49, y: 0.84, size: 0.085, speed: [0.0021, 0.0034], color: "244,241,230" },
-  { geo: torus(), x: 0.50, y: 0.11, size: 0.085, speed: [0.0032, 0.0018], color: "246,226,122", phone: { right: 58, top: 158 } },
-  { geo: cube(), x: 0.965, y: 0.92, size: 0.05, speed: [0.0026, 0.0041], color: "159,240,196" },
+  { geo: torus(), x: 0.50, y: 0.13, size: 0.08, speed: [0.0012, 0.0007], color: "246,226,122", phone: { right: 58, top: 158 } },
 ];
 
 // ---------------------------------------------------------------- chalk wireframes on a canvas
@@ -51,11 +49,11 @@ export function ChalkShapes() {
     const resize = () => { w = c.clientWidth; h = c.clientHeight; c.width = w * dpr; c.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
     resize();
     const still = reduced();
-    const onMove = (e) => { mouse.tx = (e.clientX / window.innerWidth - 0.5) * 0.9; mouse.ty = (e.clientY / window.innerHeight - 0.5) * 0.9; };
+    const onMove = (e) => { mouse.tx = (e.clientX / window.innerWidth - 0.5) * 0.35; mouse.ty = (e.clientY / window.innerHeight - 0.5) * 0.35; };
 
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
-      mouse.x += (mouse.tx - mouse.x) * 0.05; mouse.y += (mouse.ty - mouse.y) * 0.05;
+      mouse.x += (mouse.tx - mouse.x) * 0.02; mouse.y += (mouse.ty - mouse.y) * 0.02;
       const unit = Math.min(w, h * 1.6);
       SHAPES.forEach((s, n) => {
         const phone = w < 700;
@@ -63,7 +61,7 @@ export function ChalkShapes() {
         const px = phone ? w - s.phone.right : s.x * w, py = phone ? s.phone.top : s.y * h;
         const ay = t * s.speed[0] * 60 + mouse.x, ax = t * s.speed[1] * 60 + mouse.y;
         const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
-        const bob = Math.sin(t * 0.02 + n * 2) * 6;
+        const bob = Math.sin(t * 0.008 + n * 2) * 4;
         const size = phone ? 42 : unit * s.size;
         const pts = s.geo.v.map(([x, y, z]) => {
           const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;          // rotate around Y
@@ -74,7 +72,7 @@ export function ChalkShapes() {
         ctx.lineCap = "round";
         for (const [i, j] of s.geo.e) {
           const depth = (pts[i][2] + pts[j][2]) / 2;                   // nearer edges are brighter and thicker
-          const a = 0.10 + 0.22 * (1 - (depth + 1) / 2);
+          const a = 0.07 + 0.16 * (1 - (depth + 1) / 2);
           ctx.strokeStyle = `rgba(${s.color},${a.toFixed(3)})`;
           ctx.lineWidth = 1 + (1 - (depth + 1) / 2) * 1.2;
           ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[j][0], pts[j][1]); ctx.stroke();
@@ -116,7 +114,7 @@ export function Carousel3D({ items, render, label }) {
     return () => io.disconnect();
   }, []);
   useEffect(() => {                                   // slow auto-spin that settles on each teacher
-    if (paused || !inView || reduced()) return;
+    if (paused || !inView || reduced() || true) return;   // calm: no auto-spin, the visitor turns it
     const t = setInterval(() => setAngle((a) => a - step), 3600);
     return () => clearInterval(t);
   }, [paused, inView, step]);

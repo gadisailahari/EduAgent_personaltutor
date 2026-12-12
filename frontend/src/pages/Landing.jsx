@@ -104,7 +104,7 @@ function RotatingWord({ words }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     if (reduced()) return;
-    const t = setInterval(() => setI((x) => (x + 1) % words.length), 2400);
+    const t = setInterval(() => setI((x) => (x + 1) % words.length), 3600);
     return () => clearInterval(t);
   }, []);
   return (
@@ -113,38 +113,6 @@ function RotatingWord({ words }) {
       <span className="rot-sizer" aria-hidden="true">{words.reduce((a, b) => (b.length > a.length ? b : a))}</span>
     </span>
   );
-}
-
-// Drifting chalk dust behind the hero (tiny canvas, pauses when off-screen).
-function ChalkDust() {
-  const ref = useRef(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c || reduced()) return;
-    const ctx = c.getContext("2d");
-    let w, h, raf, visible = true;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const resize = () => { w = c.clientWidth; h = c.clientHeight; c.width = w * dpr; c.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
-    resize();
-    const dots = Array.from({ length: 46 }, () => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.6 + 0.4,
-      vx: (Math.random() - 0.5) * 0.15, vy: -Math.random() * 0.25 - 0.05, a: Math.random() * 0.35 + 0.08 }));
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h);
-      for (const d of dots) {
-        d.x += d.vx; d.y += d.vy;
-        if (d.y < -5) { d.y = h + 5; d.x = Math.random() * w; }
-        if (d.x < -5) d.x = w + 5; else if (d.x > w + 5) d.x = -5;
-        ctx.globalAlpha = d.a; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fillStyle = "#f4f1e6"; ctx.fill();
-      }
-      if (visible) raf = requestAnimationFrame(draw);
-    };
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); } });
-    io.observe(c);
-    window.addEventListener("resize", resize);
-    raf = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener("resize", resize); };
-  }, []);
-  return <canvas ref={ref} className="dust" aria-hidden="true" />;
 }
 
 // Mouse-follow glow on cards.
@@ -173,7 +141,7 @@ const STEPS = [
   { t: "Watch it get taught", d: "Your teacher plans the topic, then teaches it on the blackboard, out loud, one chalk stroke at a time.", icon: "🧑‍🏫" },
   { t: "Ask until it clicks", d: "Interrupt with a question, then take a quiz made from your notes to lock it in.", icon: "✅" },
 ];
-const STEP_MS = 5200;
+const STEP_MS = 7000;
 
 function HowItWorks() {
   const box = useRef(null);
@@ -301,15 +269,11 @@ export default function Landing({ session }) {
 
       {/* ---------------- hero */}
       <header className="lp-hero">
-        <ChalkDust />
         <ChalkShapes />
         <div className="glow g1" aria-hidden="true" /><div className="glow g2" aria-hidden="true" />
         <div className="float-eqs" aria-hidden="true">
-          <span style={{ top: "12%", left: "4%", "--r": "-8deg", "--t": "9s" }}>a² + b² = c²</span>
-          <span style={{ top: "8%", right: "8%", "--r": "6deg", "--t": "11s" }}>∫ f(x) dx</span>
-          <span style={{ bottom: "14%", left: "2%", "--r": "-4deg", "--t": "10s" }}>E = mc²</span>
-          <span style={{ bottom: "6%", right: "4%", "--r": "5deg", "--t": "12s" }}>π ≈ 3.14</span>
-          <span style={{ top: "48%", left: "46%", "--r": "-12deg", "--t": "8s" }}>H₂O</span>
+          <span style={{ top: "12%", left: "4%", "--r": "-8deg" }}>a² + b² = c²</span>
+          <span style={{ bottom: "8%", right: "5%", "--r": "5deg" }}>π ≈ 3.14</span>
         </div>
         <div className="hero-copy">
           <span className="pill-badge" data-reveal><span className="dot" />New: {trial} free AI lessons for every account</span>
@@ -334,8 +298,7 @@ export default function Landing({ session }) {
             <LessonPlayer demo lesson={DEMO} teacher={{ emoji: "🌱", name: "Ms. Mia" }} />
           </Tilt>
           <div className="float-chip c1">✋ “Why does it level off?”</div>
-          <div className="float-chip c2">📝 Quiz · 4/5 <span className="ok">✓</span></div>
-          <div className="float-chip c3">🔊 Reading aloud</div>
+
         </div>
       </header>
 
