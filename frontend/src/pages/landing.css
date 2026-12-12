@@ -399,3 +399,23 @@
 .lp .menu-btn .ico { vertical-align: 0; }
 .lp .c3d-controls > button { display: inline-grid; place-items: center; }
 .lp .t3d .t-avatar { margin-bottom: 4px; }
+
+/* opening guide (founder portrait) */
+.lp .guide { margin-top: 26px; max-width: 520px; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.10); backdrop-filter: blur(6px); }
+.lp .guide-head { display: flex; gap: 12px; align-items: flex-start; }
+.lp .guide-face { flex: none; width: 56px; height: 56px; border-radius: 50%; padding: 2px; background: conic-gradient(#f6e27a, #9ff0c4, #8fd3ff, #f6e27a);
+  box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.lp .guide-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; border: 2px solid #101613; }
+.lp .guide-bubble { position: relative; background: #f4f1e6; color: #1b211d; padding: 10px 13px; border-radius: 4px 14px 14px 14px; font-size: .95rem; line-height: 1.4; }
+.lp .guide-bubble b { font-weight: 700; }
+.lp .guide-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-left: 68px; }
+.lp .gchip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font: inherit; font-size: .86rem; cursor: pointer;
+  color: var(--text, #f4f1e6); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); transition: background .2s, border-color .2s, transform .2s; }
+.lp .gchip:hover, .lp .gchip:focus-visible { background: rgba(246,226,122,.12); border-color: #f6e27a; transform: translateY(-1px); }
+.lp .gchip .ico { color: #f6e27a; }
+.lp .guide-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding-left: 68px; animation: gp-in .35s ease both; }
+.lp .gp-txt { display: flex; flex-direction: column; margin-right: auto; }
+@keyframes gp-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 560px) { .lp .guide-chips, .lp .guide-pick { padding-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .lp .guide-pick { animation: none; } }

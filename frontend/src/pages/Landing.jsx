@@ -118,6 +118,45 @@ function RotatingWord({ words }) {
   );
 }
 
+// Opening guide: the founder's portrait greets visitors and suggests a teacher from one tap.
+const GOALS = [
+  { k: "exam", icon: "timer", label: "Exam coming up", t: "kai", why: "Teaches what comes up on exams, with the tricks to score." },
+  { k: "new", icon: "sprout", label: "New to the topic", t: "mia", why: "Starts from zero and keeps every step small and friendly." },
+  { k: "deep", icon: "book-open", label: "Understand it deeply", t: "ada", why: "Goes definition, theorem, proof: rigorous and clear." },
+  { k: "practice", icon: "dumbbell", label: "Learn by doing", t: "max", why: "Skips the lecture and gets you solving problems fast." },
+  { k: "think", icon: "message-circle-question", label: "Make me think", t: "socrates", why: "Asks the questions that make you work it out yourself." },
+];
+
+function Guide({ ctaHref, user }) {
+  const [goal, setGoal] = useState(null);
+  const g = GOALS.find((x) => x.k === goal);
+  const t = g && TEACHERS.find((x) => x.id === g.t);
+  const pick = (k) => { setGoal(k); try { localStorage.setItem("ea_suggested_teacher", GOALS.find((x) => x.k === k).t); } catch {} };
+  return (
+    <div className="guide" data-reveal style={{ "--delay": ".4s" }} aria-live="polite">
+      <div className="guide-head">
+        <span className="guide-face"><img src="/teachers/lahari.webp" alt="Lahari, founder of EduAgent" width={56} height={56} /></span>
+        <div className="guide-bubble">
+          {!g ? <><b>Hi, I'm Lahari.</b> What do you need right now? I'll suggest your teacher.</>
+              : <><b>Try {t.n}.</b> {g.why}</>}
+        </div>
+      </div>
+      {!g ? (
+        <div className="guide-chips" role="group" aria-label="Your goal">
+          {GOALS.map((x) => <button key={x.k} type="button" className="gchip" onClick={() => pick(x.k)}><Icon name={x.icon} size={15} /> {x.label}</button>)}
+        </div>
+      ) : (
+        <div className="guide-pick">
+          <TeacherAvatar id={t.id} size="lg" aiTag />
+          <div className="gp-txt"><b>{t.n}</b><span className="muted small">{t.s} · {t.plan}</span></div>
+          <a className="btn primary sm" href={ctaHref}>{user ? "Open my modules" : `Start with ${t.n.split(" ").pop()}`}</a>
+          <button type="button" className="btn ghost sm" onClick={() => setGoal(null)}>Change</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Mouse-follow glow on cards.
 const spotlight = (e) => {
   const r = e.currentTarget.getBoundingClientRect();
@@ -294,6 +333,7 @@ export default function Landing({ session }) {
           <div className="trust" data-reveal style={{ "--delay": ".32s" }}>
             <span><Icon name="check" size={15} /> Free plan, no card</span><span><Icon name="check" size={15} /> Any subject</span><span><Icon name="check" size={15} /> Works on your phone</span>
           </div>
+          <Guide ctaHref={ctaHref} user={user} />
         </div>
         <div className="hero-demo" data-reveal style={{ "--delay": ".2s" }}>
           <Tilt>
