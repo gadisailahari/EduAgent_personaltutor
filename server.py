@@ -236,6 +236,7 @@ async def session(request: Request):
         "signup": _signup_mode(),
         "ai_ready": llm.ai_ready(), "provider": llm.PROVIDER,
         "storage": "postgres" if USE_POSTGRES else "sqlite",
+        "plans": plans.public_plans(),
         "site": {**SITE, "email_enabled": emailer.enabled(), "payments": payments.enabled(),
                  "trial": plans.FREE_AI_TRIAL, "referral_bonus": plans.REFERRAL_BONUS},
     })
