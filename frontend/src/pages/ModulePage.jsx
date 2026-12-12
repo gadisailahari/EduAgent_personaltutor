@@ -27,7 +27,7 @@ export default function ModulePage({ id, tab = "learn", session, teachers }) {
         <a className="crumb" href={href("/app")}><Icon name="arrow-left" size={14} /> My modules</a>
         <div className="row between wrap">
           <div className="row">
-            <TeacherAvatar id={session.user.ai ? mod.teacher.id : "notes"} size="xl" />
+            <TeacherAvatar id={session.user.ai ? mod.teacher.id : "notes"} size="xl" aiTag />
             <div><h1>{mod.name}</h1><p className="muted">{session.user.ai ? <>with <b>{mod.teacher.name}</b></> : <>taught from <b>your documents</b></>}{mod.description ? ` · ${mod.description}` : ""}</p></div>
           </div>
           <div className="row"><Ring pct={mod.completion} size={58} /><span className="muted small">{mod.topics_list.filter((t) => t.status === "passed").length}/{mod.topics} topics passed</span></div>

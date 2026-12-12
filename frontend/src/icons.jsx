@@ -120,9 +120,18 @@ export const TEACHER_LOOK = {
   notes: { icon: "file-text", color: "#f4f1e6" },   // the no-AI notes teacher
 };
 
-export function TeacherAvatar({ id, size = "md", className = "" }) {
+// AI-generated portraits (fictional people) for each teacher; the icon is the fallback.
+const PHOTOS = { mia: "Ms. Mia", ada: "Professor Ada", socrates: "Socrates", max: "Coach Max", kai: "Dr. Kai" };
+
+export function TeacherAvatar({ id, size = "md", className = "", aiTag = false }) {
   const look = TEACHER_LOOK[id] || { icon: "graduation-cap", color: "#f6e27a" };
-  const px = { sm: 30, md: 40, lg: 52, xl: 64 }[size] || 40;
+  const px = { sm: 30, md: 40, lg: 52, xl: 64, xxl: 104 }[size] || 40;
+  if (PHOTOS[id]) return (
+    <span className={`t-avatar photo ${className}`} style={{ "--tc": look.color, width: px, height: px }}>
+      <img src={`/teachers/${id}.webp`} alt={`${PHOTOS[id]}, AI teacher`} width={px} height={px} loading="lazy" decoding="async" draggable={false} />
+      {aiTag && <span className="ai-tag">AI</span>}
+    </span>
+  );
   return (
     <span className={`t-avatar ${className}`} style={{ "--tc": look.color, width: px, height: px }}>
       <Icon name={look.icon} size={Math.round(px * 0.5)} />

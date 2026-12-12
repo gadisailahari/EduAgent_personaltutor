@@ -46,7 +46,7 @@ export default function LessonPage({ id, topic, q, fresh, session, onChanged }) 
   );
   if (!lesson) return (
     <div className="page"><div className="card center-card preparing">
-      <TeacherAvatar id={teacher?.id} size="xl" className="bounce" />
+      <TeacherAvatar id={teacher?.id} size="xl" aiTag className="bounce" />
       <h2>{teacher ? `${teacher.name} is preparing your lesson` : "Preparing your lesson"}</h2>
       <p className="muted">{topic ? prettyTopic(topic) : q}</p>
       <div className="sketch"><i /><i /><i /><i /></div>

@@ -387,7 +387,7 @@ export default function Landing({ session }) {
           <Carousel3D items={TEACHERS} label={(t) => `${t.n}: ${t.s}`} render={(t, front) => (
             <div className={`t3d ${front ? "front" : ""}`}>
               <span className="t-plan">{t.plan}</span>
-              <TeacherAvatar id={t.id} size="xl" className="t-emoji" />
+              <TeacherAvatar id={t.id} size="xxl" aiTag className="t-emoji" />
               <b>{t.n}</b><span className="muted small">{t.s}</span>
               <p className="t-quote">“{t.q}”</p>
             </div>
@@ -397,7 +397,7 @@ export default function Landing({ session }) {
           {TEACHERS.map((t, k) => (
             <div key={t.n} className="flip" tabIndex={0} role="group" aria-label={`${t.n}, ${t.s}, ${t.plan} plan: "${t.q}"`} data-reveal style={{ "--delay": `${k * 0.07}s` }}>
               <div className="flip-in">
-                <div className="face front"><TeacherAvatar id={t.id} size="xl" className="t-emoji" /><b>{t.n}</b><span className="muted">{t.s}</span><span className="t-plan">{t.plan}</span></div>
+                <div className="face front"><TeacherAvatar id={t.id} size="xl" aiTag className="t-emoji" /><b>{t.n}</b><span className="muted">{t.s}</span><span className="t-plan">{t.plan}</span></div>
                 <div className="face back"><TeacherAvatar id={t.id} size="md" className="t-emoji" /><p>“{t.q}”</p><small>{t.n}</small></div>
               </div>
             </div>

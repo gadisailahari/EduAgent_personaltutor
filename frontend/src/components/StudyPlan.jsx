@@ -57,7 +57,7 @@ export function PlanResult({ plan, modes, teachers, mode, setMode, teacher, setT
   return (
     <div className="plan-result">
       <div className="pr-teacher">
-        <TeacherAvatar id={assigned?.id || teacher} size="xl" />
+        <TeacherAvatar id={assigned?.id || teacher} size="xl" aiTag />
         <div>
           <span className="eyebrow">{teacher === plan.best_teacher ? "Your best match" : "Your teacher"}</span>
           <h3>{assigned?.name} <span className="muted small">· {assigned?.tagline}</span></h3>

@@ -37,7 +37,7 @@ export default function ChatPanel({ module, onChanged }) {
       <div className="chat-log">
         {msgs.length === 0 && (
           <div className="chat-empty">
-            <TeacherAvatar id={t.id} size="xl" />
+            <TeacherAvatar id={t.id} size="xl" aiTag />
             <p>Ask <b>{t.name}</b> anything about <b>{module.name}</b>: explain a concept, solve a problem step by step,
               check your progress, or say "quiz me".</p>
             <div className="chips">

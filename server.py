@@ -1051,6 +1051,8 @@ for _name, _type in (("manifest.webmanifest", "application/manifest+json"), ("sw
         return FileResponse(path, media_type=_t, headers={"Cache-Control": "no-cache"}) if os.path.exists(path) \
             else Response(status_code=404)
     routes.append(Route("/" + _name, _static))
+if os.path.isdir(os.path.join(DIST, "teachers")):
+    routes.append(Mount("/teachers", StaticFiles(directory=os.path.join(DIST, "teachers")), name="teachers"))
 if os.path.isdir(os.path.join(DIST, "icons")):
     routes.append(Mount("/icons", StaticFiles(directory=os.path.join(DIST, "icons")), name="icons"))
 if os.path.isdir(os.path.join(DIST, "assets")):

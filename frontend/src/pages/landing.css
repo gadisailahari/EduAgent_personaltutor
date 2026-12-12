@@ -349,11 +349,11 @@
 
 /* ---------------- 3D: teacher carousel */
 .lp .c3d { --r: 420px; position: relative; }
-.lp .c3d-stage { position: relative; height: 380px; perspective: 1300px; perspective-origin: 50% 40%; cursor: grab; touch-action: pan-y; user-select: none; }
+.lp .c3d-stage { position: relative; height: 420px; perspective: 1300px; perspective-origin: 50% 40%; cursor: grab; touch-action: pan-y; user-select: none; }
 .lp .c3d-stage:active { cursor: grabbing; }
 .lp .c3d-ring { position: absolute; left: 50%; top: 20px; width: 0; height: 0; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.25,1,.35,1); }
 .lp .c3d-ring.dragging { transition: none; }
-.lp .c3d-card { position: absolute; left: -120px; top: 0; width: 240px; height: 300px; transform-style: preserve-3d; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: opacity .6s, filter .6s, transform .9s cubic-bezier(.25,1,.35,1); }
+.lp .c3d-card { position: absolute; left: -120px; top: 0; width: 240px; height: 340px; transform-style: preserve-3d; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: opacity .6s, filter .6s, transform .9s cubic-bezier(.25,1,.35,1); }
 .lp .c3d-card .t3d { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .lp .t3d { position: relative; height: 100%; display: grid; justify-items: center; align-content: center; gap: 6px; padding: 22px 18px; text-align: center; border-radius: 22px;
   background: linear-gradient(160deg, var(--card-2), var(--card)); border: 1px solid var(--line-2);
@@ -378,8 +378,8 @@
 .lp .teachers { display: none; }
 @media (max-width: 760px) {
   .lp .c3d { --r: 250px; }
-  .lp .c3d-card { width: 200px; left: -100px; height: 290px; }
-  .lp .c3d-stage { height: 360px; }
+  .lp .c3d-card { width: 210px; left: -105px; height: 330px; }
+  .lp .c3d-stage { height: 400px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lp .c3d-ring { transition: none; }
