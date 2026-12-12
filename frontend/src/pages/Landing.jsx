@@ -139,7 +139,7 @@ function Guide({ ctaHref, user }) {
       </figure>
       <div className="guide-body">
         <div className="guide-bubble">
-          {!g ? <><b>Hi!</b> Tell me what you need and I'll suggest the right teacher for you.</>
+          {!g ? <><b>Hi, I'm Lahari!</b> Tell me what you need and I'll suggest the right teacher for you.</>
               : <><b>I'd pick {t.n} for you.</b> {g.why}</>}
         </div>
         {!g ? (
