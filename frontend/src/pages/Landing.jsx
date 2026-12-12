@@ -118,7 +118,7 @@ function RotatingWord({ words }) {
   );
 }
 
-// Opening guide: the founder's portrait greets visitors and suggests a teacher from one tap.
+// Opening guide: Lahari's portrait greets visitors and suggests a teacher from one tap.
 const GOALS = [
   { k: "exam", icon: "timer", label: "Exam coming up", t: "kai", why: "Teaches what comes up on exams, with the tricks to score." },
   { k: "new", icon: "sprout", label: "New to the topic", t: "mia", why: "Starts from zero and keeps every step small and friendly." },
@@ -135,8 +135,8 @@ function Guide({ ctaHref, user }) {
   return (
     <div className="guide" data-reveal style={{ "--delay": ".4s" }} aria-live="polite">
       <figure className="guide-photo">
-        <img src="/teachers/lahari-full.webp" alt="Lahari, founder of EduAgent" width={480} height={558} />
-        <figcaption>Lahari<span className="hide-sm"> · founder</span></figcaption>
+        <img src="/teachers/lahari-full.webp" alt="Lahari" width={480} height={558} />
+        <figcaption>Lahari</figcaption>
       </figure>
       <div className="guide-body">
         <div className="guide-bubble">
