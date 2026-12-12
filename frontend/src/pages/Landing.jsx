@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import "./landing.css";
 import { LegalLinks } from "./Legal.jsx";
 import LessonPlayer from "../components/LessonPlayer.jsx";
+import { ChalkShapes, Carousel3D } from "../components/Chalk3D.jsx";
 import { href } from "../router.js";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -301,6 +302,7 @@ export default function Landing({ session }) {
       {/* ---------------- hero */}
       <header className="lp-hero">
         <ChalkDust />
+        <ChalkShapes />
         <div className="glow g1" aria-hidden="true" /><div className="glow g2" aria-hidden="true" />
         <div className="float-eqs" aria-hidden="true">
           <span style={{ top: "12%", left: "4%", "--r": "-8deg", "--t": "9s" }}>a² + b² = c²</span>
@@ -414,7 +416,17 @@ export default function Landing({ session }) {
       {/* ---------------- teachers */}
       <section id="teachers" className="lp-sec">
         <div className="sec-head" data-reveal><span className="kicker">Teachers</span><h2>Pick the teacher that fits how you learn</h2>
-          <p className="muted">Hover a teacher to hear how they talk. Choose one per module and switch whenever you like.</p></div>
+          <p className="muted">Spin the ring, or tap a teacher to hear how they talk. Choose one per module and switch whenever you like.</p></div>
+        <div data-reveal>
+          <Carousel3D items={TEACHERS} label={(t) => `${t.n}: ${t.s}`} render={(t, front) => (
+            <div className={`t3d ${front ? "front" : ""}`}>
+              <span className="t-plan">{t.plan}</span>
+              <span className="t-emoji">{t.e}</span>
+              <b>{t.n}</b><span className="muted small">{t.s}</span>
+              <p className="t-quote">“{t.q}”</p>
+            </div>
+          )} />
+        </div>
         <div className="teachers">
           {TEACHERS.map((t, k) => (
             <div key={t.n} className="flip" tabIndex={0} role="group" aria-label={`${t.n}, ${t.s}, ${t.plan} plan: "${t.q}"`} data-reveal style={{ "--delay": `${k * 0.07}s` }}>
