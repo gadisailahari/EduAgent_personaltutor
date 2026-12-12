@@ -10,6 +10,7 @@ module endpoint checks that the module belongs to that user.
 Run locally:   uvicorn server:app --reload --port 8000
 """
 import os
+from datetime import datetime
 import contextlib
 import hmac
 import time
@@ -42,6 +43,7 @@ from memory.long_term_db import (
     get_learner_profile, set_active_module, save_session, USE_POSTGRES,
 )
 from memory import accounts, usage, upgrades, extras
+from agents import planner
 import emailer
 import payments
 from payments import PaymentError
@@ -212,7 +214,17 @@ def _module_detail(module_id: str, uid: str) -> dict:
     return {**_module_card(m, uid), "topics_list": topics, "topics_text": topics_to_text(get_module_topics(module_id)),
             "notes_list": list_note_files(module_id), "weak": prof.get("weak_topics", []),
             "strong": prof.get("strong_topics", []), "last_topic": prof.get("last_topic"),
-            "recent_quizzes": prof.get("recent_quiz_attempts", [])}
+            "recent_quizzes": prof.get("recent_quiz_attempts", []), "plan": _plan_view(module_id)}
+
+
+def _plan_view(module_id: str):
+    p = extras.get_plan(module_id)
+    if not p:
+        return None
+    today = datetime.now().date().isoformat()
+    return {**p, "today": planner.today_entry(p, today), "today_date": today,
+            "tips": [t for t in p.get("tips", []) if not t.get("done")],
+            "best_teacher_info": TEACHERS.get(p.get("best_teacher")), "teacher_info": TEACHERS.get(p.get("teacher"))}
 
 
 def _me(user: dict) -> dict:
@@ -424,6 +436,7 @@ async def module(request: Request):
         return {"module": _module_detail(mid, uid)}
     if request.method == "DELETE":
         delete_module(mid)
+        extras.delete_plan(mid)
         return {"ok": True}
     d = await _json(request)
     tid = d.get("teacher_id")
@@ -553,6 +566,8 @@ async def lesson(request: Request):
     if not topic and not req:
         raise ApiError("What should the lesson be about?")
     user = request.state.user
+    plan = extras.get_plan(mid) or {}
+    depth = d.get("depth") if d.get("depth") in planner.MODES else plan.get("mode", "standard")
     use_ai = d.get("mode") != "notes" and plans.ai_now(user, "lesson") and llm.ai_ready()
     if not use_ai:                                      # Free: teach from the documents, no AI
         from agents.doc_teacher import doc_lesson, has_documents
@@ -563,7 +578,7 @@ async def lesson(request: Request):
             raise LimitReached("On the Free plan I teach from your own documents. Add notes in the Material tab "
                                "first, or upgrade for AI teachers who can teach any topic.", "no_notes")
         try:
-            lesson_data = await run_in_threadpool(doc_lesson, mid, topic or req, uid)
+            lesson_data = await run_in_threadpool(doc_lesson, mid, topic or req, uid, depth)
         except ValueError as e:
             raise ApiError(str(e))
         save_session(uid, mid, lesson_data["topic"], f"Notes lesson: {lesson_data['title']}")
@@ -574,14 +589,14 @@ async def lesson(request: Request):
         raise LimitReached(f"{TEACHERS[tid]['name']} teaches on the {plans.cheapest_plan_for(tid)} plan and above. "
                            f"Switch this module to Mia in Settings, or upgrade.", "teacher")
     if topic and not req and not d.get("fresh"):        # replay a saved lesson: no tokens
-        saved = await run_in_threadpool(extras.get_lesson, mid, topic, tid)
+        saved = await run_in_threadpool(extras.get_lesson, mid, topic, tid, depth)
         if saved:
             save_session(uid, mid, saved["topic"], f"Replayed lesson: {saved['title']}")
             return {"lesson": {**saved, "saved": True}}
     _need_ai(request, feature="lesson")
-    lesson_data = await _ai(request, "lesson", build_lesson, mid, topic, uid, req)
+    lesson_data = await _ai(request, "lesson", build_lesson, mid, topic, uid, req, depth)
     if topic and not req:
-        await run_in_threadpool(extras.save_lesson, uid, mid, topic, tid, lesson_data)
+        await run_in_threadpool(extras.save_lesson, uid, mid, topic, tid, lesson_data, depth)
     save_session(uid, mid, lesson_data["topic"], f"Blackboard lesson: {lesson_data['title']}")
     if trial:
         lesson_data = {**lesson_data, "trial_left": plans.trial_left(accounts.get_user(uid))}
@@ -657,6 +672,10 @@ async def quiz_submit(request: Request):
     for item, qq in zip(r["feedback_items"], q["questions"]):
         item["explanation"] = qq.get("explanation", "")
     _quizzes.pop(qid, None)
+    plan = extras.get_plan(mid)
+    if plan and r.get("total"):
+        plan = planner.coach(plan, q["topic"], 100 * r.get("score", 0) / r["total"], TEACHERS)
+        extras.save_plan(uid, mid, plan)
     return {"result": r, "module": _module_detail(mid, uid)}
 
 
@@ -707,6 +726,85 @@ async def report(request: Request):
     _need_ai(request)
     text = await _ai(request, "report", generate_progress_report, uid, mid)
     return {"report": text}
+
+
+# ---------------------------------------------------------------- study planner (agent)
+def _module_topic_names(mid):
+    return [t["topic"] for t in get_module_topics(mid)]
+
+
+@api
+async def plan_preview(request: Request):
+    d = await _json(request)
+    uid, mid = _uid(request), d.get("module_id")
+    topics, done = [], []
+    if mid:
+        _module_or_404(mid, uid)
+        topics = _module_topic_names(mid)
+        done = (get_learner_profile(uid, mid) or {}).get("completed_topics", [])
+    p = await run_in_threadpool(planner.recommend, d.get("answers") or {}, topics, request.state.user, TEACHERS,
+                                d.get("today"), done)
+    return {"plan": {**p, "best_teacher_info": TEACHERS.get(p["best_teacher"]), "teacher_info": TEACHERS.get(p["teacher"])},
+            "modes": {k: {f: v[f] for f in ("name", "blurb", "minutes")} for k, v in planner.MODES.items()}}
+
+
+@api
+async def module_plan(request: Request):
+    uid, mid = _uid(request), request.path_params["mid"]
+    m = _module_or_404(mid, uid)
+    user = request.state.user
+    if request.method == "DELETE":
+        extras.delete_plan(mid)
+        return {"module": _module_detail(mid, uid)}
+    d = await _json(request)
+    done = (get_learner_profile(uid, mid) or {}).get("completed_topics", [])
+    p = await run_in_threadpool(planner.recommend, d.get("answers") or {}, _module_topic_names(mid), user, TEACHERS,
+                                d.get("today"), done)
+    old = extras.get_plan(mid) or {}
+    p["scores"] = old.get("scores", [])
+    if d.get("mode") in planner.MODES:                 # learner chose a different lesson depth
+        p["mode"] = d["mode"]
+        p["mode_info"] = {k: v for k, v in planner.MODES[d["mode"]].items() if k != "max_tokens"}
+    tid = d.get("teacher") if d.get("teacher") in TEACHERS else p["teacher"]
+    if not plans.teacher_allowed(user, tid):
+        tid = p["teacher"]
+    p["teacher"] = tid
+    extras.save_plan(uid, mid, p)
+    if tid != m.get("teacher_id"):
+        update_module(mid, teacher_id=tid)
+    level = p["answers"]["level"]
+    set_student_level(uid, level)
+    return {"module": _module_detail(mid, uid)}
+
+
+@api
+async def plan_tip(request: Request):
+    uid, mid, tip_id = _uid(request), request.path_params["mid"], request.path_params["tid"]
+    _module_or_404(mid, uid)
+    plan = extras.get_plan(mid)
+    if not plan:
+        raise ApiError("No plan for this module.", 404)
+    action = (await _json(request)).get("action")
+    tip = next((t for t in plan.get("tips", []) if t["id"] == tip_id), None)
+    if not tip:
+        raise ApiError("That suggestion is no longer available.", 404)
+    tip["done"] = True
+    if action == "apply":
+        a = tip.get("apply", {})
+        if a.get("level"):                               # re-plan with the new level
+            answers = {**plan["answers"], "level": a["level"]}
+            done = (get_learner_profile(uid, mid) or {}).get("completed_topics", [])
+            new = planner.recommend(answers, _module_topic_names(mid), request.state.user, TEACHERS, None, done)
+            new["scores"] = plan.get("scores", [])
+            plan = new
+        if a.get("mode") in planner.MODES:
+            plan["mode"] = a["mode"]
+            plan["mode_info"] = {k: v for k, v in planner.MODES[a["mode"]].items() if k != "max_tokens"}
+        if a.get("teacher") in TEACHERS and plans.teacher_allowed(request.state.user, a["teacher"]):
+            plan["teacher"] = a["teacher"]
+            update_module(mid, teacher_id=a["teacher"])
+    extras.save_plan(uid, mid, plan)
+    return {"module": _module_detail(mid, uid)}
 
 
 # ---------------------------------------------------------------- plans & requests
@@ -929,6 +1027,9 @@ routes = [
     Route("/api/admin/users/{uid}", admin_user, methods=["PATCH"]),
     Route("/api/admin/requests/{rid}", admin_request, methods=["POST"]),
     Route("/api/plans", plans_info, methods=["GET", "POST", "DELETE"]),
+    Route("/api/planner/preview", plan_preview, methods=["POST"]),
+    Route("/api/modules/{mid}/plan", module_plan, methods=["PUT", "DELETE"]),
+    Route("/api/modules/{mid}/plan/tips/{tid}", plan_tip, methods=["POST"]),
     Route("/api/modules", modules, methods=["GET", "POST"]),
     Route(M, module, methods=["GET", "PATCH", "DELETE"]),
     Route(M + "/topics", topics, methods=["PUT"]),

@@ -92,7 +92,8 @@ export default function LessonPlayer({ lesson, moduleId, teacher, onQuiz, onExit
             <strong>{lesson.title}</strong>
             <span className="muted">Step {cur + 1} of {steps.length}{lesson.used_notes ? " · from your notes" : ""}
               {lesson.saved && <> · 💾 saved lesson{onFresh && <> · <a href="#" onClick={(e) => { e.preventDefault(); onFresh(); }}>↻ new version</a></>}</>}
-              {lesson.trial_left !== undefined && <> · ✨ free AI lesson ({lesson.trial_left} left)</>}</span>
+              {lesson.trial_left !== undefined && <> · ✨ free AI lesson ({lesson.trial_left} left)</>}
+              {lesson.depth && lesson.depth !== "standard" && <> · {{ glimpse: "⚡ Glimpse", focused: "🎯 Focused", deep: "🔭 Deep dive" }[lesson.depth]}</>}</span>
           </div>
           <div className="player-opts">
             {speechSupported && (

@@ -18,6 +18,11 @@ def init_extras():
         teacher_id TEXT,
         lesson_json TEXT,
         created_at TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS study_plans (
+        module_id TEXT PRIMARY KEY,
+        owner_id TEXT,
+        plan_json TEXT,
+        updated_at TEXT)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS feedback (
         feedback_id TEXT PRIMARY KEY,
         user_id TEXT,
@@ -30,14 +35,14 @@ def init_extras():
 
 
 # ---------------------------------------------------------------- saved lessons
-def _key(module_id, topic, teacher_id):
-    return f"{module_id}|{(topic or '').strip().lower()}|{teacher_id}"
+def _key(module_id, topic, teacher_id, mode="standard"):
+    return f"{module_id}|{(topic or '').strip().lower()}|{teacher_id}|{mode}"
 
 
-def get_lesson(module_id: str, topic: str, teacher_id: str):
+def get_lesson(module_id: str, topic: str, teacher_id: str, mode: str = "standard"):
     conn = _connect()
     r = conn.execute("SELECT lesson_json, created_at FROM saved_lessons WHERE lesson_key=?",
-                     (_key(module_id, topic, teacher_id),)).fetchone()
+                     (_key(module_id, topic, teacher_id, mode),)).fetchone()
     conn.close()
     if not r:
         return None
@@ -46,8 +51,8 @@ def get_lesson(module_id: str, topic: str, teacher_id: str):
     return lesson
 
 
-def save_lesson(owner_id: str, module_id: str, topic: str, teacher_id: str, lesson: dict):
-    k = _key(module_id, topic, teacher_id)
+def save_lesson(owner_id: str, module_id: str, topic: str, teacher_id: str, lesson: dict, mode: str = "standard"):
+    k = _key(module_id, topic, teacher_id, mode)
     conn = _connect()
     conn.execute("DELETE FROM saved_lessons WHERE lesson_key=?", (k,))
     conn.execute("INSERT INTO saved_lessons (lesson_key, owner_id, module_id, topic, teacher_id, lesson_json, created_at) "
@@ -70,6 +75,31 @@ def count_saved_replays() -> int:
     n = conn.execute("SELECT COUNT(*) FROM saved_lessons").fetchone()[0]
     conn.close()
     return int(n)
+
+
+# ---------------------------------------------------------------- study plans (planner + coach agents)
+def get_plan(module_id: str):
+    conn = _connect()
+    r = conn.execute("SELECT plan_json FROM study_plans WHERE module_id=?", (module_id,)).fetchone()
+    conn.close()
+    return json.loads(r[0]) if r else None
+
+
+def save_plan(owner_id: str, module_id: str, plan: dict):
+    conn = _connect()
+    conn.execute("DELETE FROM study_plans WHERE module_id=?", (module_id,))
+    conn.execute("INSERT INTO study_plans (module_id, owner_id, plan_json, updated_at) VALUES (?, ?, ?, ?)",
+                 (module_id, owner_id, json.dumps(plan), _now()))
+    conn.commit()
+    conn.close()
+
+
+def delete_plan(module_id: str):
+    conn = _connect()
+    conn.execute("DELETE FROM study_plans WHERE module_id=?", (module_id,))
+    conn.execute("DELETE FROM saved_lessons WHERE module_id=?", (module_id,))
+    conn.commit()
+    conn.close()
 
 
 # ---------------------------------------------------------------- feedback

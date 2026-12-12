@@ -81,6 +81,16 @@ Every Claude call is metered (tokens and dollar cost) per user and per feature i
 When someone runs out, AI actions return a friendly "allowance reached" message (HTTP 402); their notes, progress and quiz
 submissions keep working. Admins see everyone's spend and can change plans in the admin console.
 
+### Personal study planner (agents)
+When a student creates a module they answer four quick questions: level, deadline, minutes a day, goal.
+- **Planner agent** (`agents/planner.py`) picks the best-fitting teacher (and what their plan allows), a
+  **lesson depth**, and a day-by-day schedule over the module's topics, with an estimate of the AI lessons needed.
+- **Lesson depths** set how long each lesson is and how many tokens it uses: Glimpse (3–5 steps, 2,500 tokens max),
+  Focused (5–7, 4,500), Standard (6–10, 7,000), Deep dive (8–12, 9,000). The no-AI notes teacher has a Glimpse mode too.
+- **Coach agent** checks every quiz score and suggests a change when the plan stops fitting (slow down, speed up,
+  go deeper, update level), applied with one tap.
+Planning and coaching are rules, not AI calls, so they cost nothing and always explain their choice.
+
 ### Launch features
 Password reset and email confirmation, 3 free AI lessons for new Free accounts, referral links with bonus lessons,
 saved lessons (replaying a topic costs no tokens), yearly plans, online payments through Lemon Squeezy, Terms /

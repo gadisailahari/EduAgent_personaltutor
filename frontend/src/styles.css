@@ -352,3 +352,38 @@ label { display: block; font-weight: 600; font-size: .9rem; margin: 14px 0 6px; 
 .funnel-row b { text-align: right; }
 .setup-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .9rem; }
 @media (max-width: 900px) { .admin-two { grid-template-columns: 1fr; } }
+
+/* study planner */
+.plan-q label { display: block; margin-top: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip { display: grid; gap: 2px; text-align: left; padding: 9px 13px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--card); color: var(--chalk); cursor: pointer; font: inherit; transition: border-color .2s, background .2s; }
+.chip:hover:not(:disabled) { border-color: var(--yellow); }
+.chip.on { border-color: var(--yellow); background: rgba(246,226,122,.1); }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.chip small { color: var(--muted); font-size: .78rem; }
+.chip .rec { color: var(--mint); font-weight: 600; font-size: .78rem; }
+.chips.modes .chip { flex: 1 1 200px; }
+.plan-builder .pb-result { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line-2); }
+.pr-teacher { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border-radius: 14px; background: var(--board); border: 4px solid var(--wood); }
+.pr-teacher h3 { margin: 2px 0 6px; }
+.pr-teacher p { margin: 0; color: var(--chalk-2); }
+.pr-teacher .hint { margin-top: 6px; color: var(--yellow); }
+.plan-result > label { display: block; margin-top: 16px; }
+.sched { display: grid; gap: 6px; margin-top: 6px; }
+.sched-day { display: grid; grid-template-columns: 120px 1fr; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: .9rem; }
+.sched-day.review { border-color: rgba(159,240,196,.4); }
+.budget { margin: 14px 0 4px; padding: 10px 12px; border-radius: 10px; background: rgba(159,240,196,.07); border: 1px solid rgba(159,240,196,.25); font-size: .9rem; }
+.budget.warn { background: rgba(255,178,122,.08); border-color: rgba(255,178,122,.35); }
+.pick-teacher { margin-top: 10px; } .pick-teacher summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+.teacher-mini { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.plan-card-cta { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 1px dashed rgba(246,226,122,.4); }
+.plan-card-cta p { margin: 4px 0 0; }
+.plan-card { border-color: rgba(246,226,122,.3); }
+.pc-head { display: flex; align-items: center; gap: 12px; }
+.pc-head > div { flex: 1; display: grid; }
+.coach-tip { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(246,226,122,.08); border: 1px solid rgba(246,226,122,.3); font-size: .92rem; }
+.pc-today { margin-top: 14px; }
+.pc-topics { display: grid; gap: 8px; margin-top: 6px; }
+.pc-topic { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--card-2); }
+.pc-topic > .btn:first-of-type { margin-left: auto; }
+@media (max-width: 560px) { .sched-day { grid-template-columns: 1fr; } .pr-teacher { flex-direction: column; } }

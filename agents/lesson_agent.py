@@ -99,7 +99,15 @@ def _clean_steps(raw) -> list:
     return out
 
 
-def build_lesson(module_id: str, topic: str, student_id: str, request: str = "") -> dict:
+MODE_PLANS = {
+    "glimpse": ("3 to 5 steps. This is a quick revision for a learner short on time: the key idea in one line, the essential definitions or formulas, the most common exam trap, then a two-line recap and ONE quick check question. No long stories or history.", 2500),
+    "focused": ("5 to 7 steps. Exam-focused: cover only what is likely to be examined, one worked exam-style example, a common mistake to avoid, then a short recap and ONE check question.", 4500),
+    "standard": ("6 to 10 steps that build on each other:\n1. Hook: why this matters, with a concrete everyday example.\n2. Core ideas, one per step, each with something drawn on the board.\n3. At least one fully worked example (show each line of working on the board).\n4. A common mistake to avoid.\n5. Final step: a short recap, then ONE check question for the learner (put the question in a \"key\" callout).", 7000),
+    "deep": ("8 to 12 steps for a learner who wants deep understanding: the intuition and why it works, where the idea comes from, two worked examples of increasing difficulty, connections to related topics, an edge case, a common misconception, then a recap and ONE thought-provoking check question (in a \"key\" callout).", 9000),
+}
+
+
+def build_lesson(module_id: str, topic: str, student_id: str, request: str = "", mode: str = "standard") -> dict:
     """Plan a full blackboard lesson on `topic` (or on the learner's own request, e.g. a homework problem)."""
     profile = get_learner_profile(student_id, module_id)
     level = profile.get("level", "beginner")
@@ -107,6 +115,7 @@ def build_lesson(module_id: str, topic: str, student_id: str, request: str = "")
     subject = request.strip() or topic
     notes = _notes_for(subject, module_id)
 
+    plan_text, max_tokens = MODE_PLANS.get(mode, MODE_PLANS["standard"])
     prompt = f"""{persona_intro(module_id)}
 
 {module_overview(module_id)}
@@ -119,12 +128,7 @@ Lesson subject: {subject}
 The learner's own notes (teach FROM these when relevant; use their wording and examples):
 {notes or "(no matching notes: teach from your own knowledge)"}
 
-Plan the lesson as 6 to 10 steps that build on each other:
-1. Hook: why this matters, with a concrete everyday example.
-2. Core ideas, one per step, each with something drawn on the board.
-3. At least one fully worked example (show each line of working on the board).
-4. A common mistake to avoid.
-5. Final step: a short recap, then ONE check question for the learner (put the question in a "key" callout).
+Plan the lesson as {plan_text}
 
 Rules:
 - "say" is what you speak aloud: natural, conversational, 2 to 5 sentences, in your teaching style.
@@ -139,13 +143,13 @@ Rules:
 Return ONLY JSON:
 {{"title": "lesson title", "steps": [{{"title": "...", "say": "...", "board": [ ...elements... ]}}]}}"""
 
-    raw = parse_json(chat(prompt, max_tokens=7000))
+    raw = parse_json(chat(prompt, max_tokens=max_tokens))
     steps = _clean_steps(raw)
     if not steps:
         raise ValueError("The lesson came back empty. Please try again.")
     title = (raw.get("title") if isinstance(raw, dict) else None) or subject
     update_last_topic(student_id, module_id, topic or subject[:60])
-    return {"title": str(title), "topic": topic or subject, "steps": steps, "used_notes": bool(notes)}
+    return {"title": str(title), "topic": topic or subject, "steps": steps, "used_notes": bool(notes), "depth": mode}
 
 
 def answer_in_lesson(module_id: str, lesson_title: str, steps_so_far: list, question: str) -> list:

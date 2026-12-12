@@ -7,6 +7,7 @@ import NotesPanel from "../components/NotesPanel.jsx";
 import ChatPanel from "../components/ChatPanel.jsx";
 import TeacherPicker from "../components/TeacherPicker.jsx";
 import { useTrialPref } from "./LessonPage.jsx";
+import { PlanCard } from "../components/StudyPlan.jsx";
 import Rich from "../components/Rich.jsx";
 
 const TABS = [["learn", "🧑‍🏫 Learn"], ["material", "📚 Material"], ["chat", "💬 Chat"], ["roadmap", "🗺️ Roadmap"], ["settings", "⚙️ Settings"]];
@@ -34,7 +35,7 @@ export default function ModulePage({ id, tab = "learn", session, teachers }) {
           {TABS.map(([k, label]) => <a key={k} className={tab === k ? "on" : ""} href={href(`/m/${id}/${k}`)}>{label}</a>)}
         </div>
       </div>
-      {tab === "learn" && <Learn mod={mod} session={session} />}
+      {tab === "learn" && <Learn mod={mod} session={session} teachers={teachers} onChanged={setMod} />}
       {tab === "material" && <NotesPanel module={mod} onChanged={setMod} />}
       {tab === "chat" && (session.user.ai ? <ChatPanel module={mod} onChanged={setMod} /> : <Locked what="Chatting with a teacher" />)}
       {tab === "roadmap" && <Roadmap mod={mod} onChanged={setMod} aiReady={session.ai_ready} ai={session.user.ai} />}
@@ -43,7 +44,7 @@ export default function ModulePage({ id, tab = "learn", session, teachers }) {
   );
 }
 
-function Learn({ mod, session }) {
+function Learn({ mod, session, teachers, onChanged }) {
   const [ask, setAsk] = useState("");
   const [report, setReport] = useState(""); const [rBusy, setRBusy] = useState(false);
   const lesson = (topic, q) => navigate(`/m/${mod.id}/lesson`, { topic, q });
@@ -52,6 +53,7 @@ function Learn({ mod, session }) {
 
   return (
     <div className="learn">
+      <PlanCard mod={mod} teachers={teachers} onChanged={onChanged} />
       <form className="card teach-any" onSubmit={(e) => { e.preventDefault(); ask.trim() && lesson("", ask.trim()); }}>
         <label>{session.user.ai ? "🧑‍🏫 Teach me anything: a topic, a question, or paste a homework problem" : "📄 Teach me a part of my notes: type a topic from your documents"}</label>
         {!session.user.ai && session.user.usage?.trial_left > 0 && <TrialToggle left={session.user.usage.trial_left} verify={session.user.usage.needs_verify} />}

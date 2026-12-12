@@ -301,7 +301,7 @@ def delete_user(user_id: str):
         delete_module(m["module_id"])
     conn = _connect()
     for table, col in (("user_sessions", "user_id"), ("user_tokens", "user_id"), ("usage_events", "user_id"),
-                       ("upgrade_requests", "user_id"), ("feedback", "user_id"), ("saved_lessons", "owner_id"), ("quiz_attempts", "student_id"), ("sessions", "student_id"),
+                       ("upgrade_requests", "user_id"), ("feedback", "user_id"), ("saved_lessons", "owner_id"), ("study_plans", "owner_id"), ("quiz_attempts", "student_id"), ("sessions", "student_id"),
                        ("module_progress", "student_id"), ("students", "student_id"), ("users", "user_id")):
         conn.execute(f"DELETE FROM {table} WHERE {col}=?", (user_id,))
     conn.commit()

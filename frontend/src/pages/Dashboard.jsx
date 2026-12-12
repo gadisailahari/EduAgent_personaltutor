@@ -2,7 +2,7 @@ import { prettyTopic } from "../topic.js";
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate, href } from "../router.js";
-import TeacherPicker from "../components/TeacherPicker.jsx";
+import { PlanQuestions, PlanBuilder, DEFAULT_ANSWERS } from "../components/StudyPlan.jsx";
 import NotesPanel from "../components/NotesPanel.jsx";
 import UsageMeter from "../components/UsageMeter.jsx";
 
@@ -57,14 +57,15 @@ export function Ring({ pct = 0, size = 46 }) {
 
 function NewModuleWizard({ teachers, aiReady, onClose }) {
   const [step, setStep] = useState(1);
-  const [name, setName] = useState(""); const [goal, setGoal] = useState(""); const [teacher, setTeacher] = useState("mia");
+  const [name, setName] = useState(""); const [goal, setGoal] = useState("");
+  const [answers, setAnswers] = useState(DEFAULT_ANSWERS);
   const [mod, setMod] = useState(null);
   const [topics, setTopics] = useState("");
   const [busy, setBusy] = useState(""); const [err, setErr] = useState("");
 
   async function create() {
     setBusy("Creating…"); setErr("");
-    try { const r = await api.createModule({ name, description: goal, teacher_id: teacher }); setMod(r.module); setStep(2); }
+    try { const r = await api.createModule({ name, description: goal, teacher_id: "mia" }); setMod(r.module); setStep(2); }
     catch (e) { setErr(e.message); } finally { setBusy(""); }
   }
   async function draft() {
@@ -74,7 +75,7 @@ function NewModuleWizard({ teachers, aiReady, onClose }) {
   }
   async function finish() {
     setBusy("Saving…"); setErr("");
-    try { if (topics.trim()) await api.saveTopics(mod.id, topics); navigate(`/m/${mod.id}`); }
+    try { if (topics.trim()) await api.saveTopics(mod.id, topics); setBusy(""); setStep(4); }
     catch (e) { setErr(e.message); setBusy(""); }
   }
 
@@ -82,16 +83,16 @@ function NewModuleWizard({ teachers, aiReady, onClose }) {
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && step === 1 && onClose()}>
       <div className="modal card wide">
         <div className="wizard-steps">
-          {["Basics", "Material", "Roadmap"].map((s, i) => <span key={s} className={step === i + 1 ? "on" : step > i + 1 ? "done" : ""}>{i + 1}. {s}</span>)}
+          {["About you", "Material", "Roadmap", "Your plan"].map((s, i) => <span key={s} className={step === i + 1 ? "on" : step > i + 1 ? "done" : ""}>{i + 1}. {s}</span>)}
         </div>
         {step === 1 && (<>
           <h2>New module</h2>
           <label>What do you want to learn? *</label>
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Organic Chemistry, Calculus I, Spanish A2, NCLEX prep" />
-          <label>Your goal (optional)</label>
-          <input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="e.g. Pass my final on Dec 15; focus on reaction mechanisms" />
-          <label>Choose your teacher</label>
-          <TeacherPicker teachers={teachers} value={teacher} onChange={setTeacher} />
+          <label>Anything your teacher should know? (optional)</label>
+          <input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="e.g. Final exam covers chapters 3 to 7; focus on reaction mechanisms" />
+          <PlanQuestions value={answers} onChange={setAnswers} />
+          <p className="muted small">I'll use these to pick your teacher, how deep each lesson goes, and a day-by-day schedule.</p>
           {err && <div className="error-text">{err}</div>}
           <div className="row between"><button className="btn ghost" onClick={onClose}>Cancel</button>
             <button className="btn primary" disabled={!name.trim() || !!busy} onClick={create}>{busy || "Next →"}</button></div>
@@ -112,8 +113,14 @@ function NewModuleWizard({ teachers, aiReady, onClose }) {
           {err && <div className="error-text">{err}</div>}
           <div className="row between">
             <button className="btn ghost" disabled={!aiReady || !!busy} onClick={draft}>✨ {topics ? "Redraft" : "Draft"} it for me</button>
-            <button className="btn primary" disabled={!!busy} onClick={finish}>Start learning →</button>
+            <button className="btn primary" disabled={!!busy} onClick={finish}>Next: my plan →</button>
           </div>
+        </>)}
+        {step === 4 && mod && (<>
+          <h2>🎯 Your study plan</h2>
+          <p className="muted">Based on your answers. Change anything; it updates live.</p>
+          <PlanBuilder moduleId={mod.id} teachers={teachers} initial={answers} saveLabel="Start learning →"
+            onSave={async (body) => { await api.savePlan(mod.id, body); navigate(`/m/${mod.id}`); }} />
         </>)}
       </div>
     </div>

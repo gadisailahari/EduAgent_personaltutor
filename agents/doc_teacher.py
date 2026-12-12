@@ -254,7 +254,27 @@ def _section_steps(sec: dict) -> list:
     return steps
 
 
-def doc_lesson(module_id: str, topic: str, student_id: str) -> dict:
+def _glimpse_steps(sec: dict) -> list:
+    """Quick revision from the notes: definitions, key points and each paragraph's first sentence only."""
+    keys, points = [], []
+    for kind, raw in _blocks(sec["text"]):
+        if kind == "list":
+            points += [re.sub(r"^([-*•]|\d+[.)])\s+", "", l) for l in raw.split("\n")][:4]
+        elif kind == "para":
+            sents = _sentences(raw)
+            keys += [s for s in sents if DEFINITION.match(s)][:2]
+            if sents and sents[0] not in keys:
+                points.append(sents[0])
+    board = [{"type": "heading", "text": sec["heading"]}]
+    if keys:
+        board.append({"type": "callout", "variant": "key", "text": " ".join(keys[:2])})
+    if points:
+        board.append({"type": "list", "items": points[:5], "ordered": False})
+    say = " ".join(_plain(x) for x in (keys[:2] + points[:3])) or sec["heading"]
+    return [{"title": sec["heading"], "say": say[:700], "board": board}]
+
+
+def doc_lesson(module_id: str, topic: str, student_id: str, mode: str = "standard") -> dict:
     secs = _match(module_id, topic)
     if not secs:
         raise ValueError("No documents yet. Add your notes in the Material tab and I'll teach from them.")
@@ -263,7 +283,7 @@ def doc_lesson(module_id: str, topic: str, student_id: str) -> dict:
         topic = base                     # use the document's own capitalisation
     steps = []
     for s in secs:
-        steps += _section_steps(s)
+        steps += _glimpse_steps(s) if mode == "glimpse" else _section_steps(s)
     steps = steps[:MAX_STEPS - 1] or [{"title": topic, "say": "This part of your notes is very short.",
                                        "board": [{"type": "text", "text": secs[0]["text"][:800]}]}]
     heads = list(dict.fromkeys(re.sub(r"\s*\(\d+\)$", "", s["title"]) for s in steps))
@@ -278,7 +298,7 @@ def doc_lesson(module_id: str, topic: str, student_id: str) -> dict:
                             {"type": "list", "items": heads[:6], "ordered": False},
                             {"type": "callout", "variant": "key", "text": "Take the quiz to lock it in."}]})
     update_last_topic(student_id, module_id, topic[:60])
-    return {"title": topic, "topic": topic, "steps": steps, "used_notes": True, "mode": "notes"}
+    return {"title": topic, "topic": topic, "steps": steps, "used_notes": True, "mode": "notes", "depth": mode}
 
 
 # ---------------------------------------------------------------- quizzes
