@@ -134,25 +134,33 @@ function Guide({ ctaHref, user }) {
   const pick = (k) => { setGoal(k); try { localStorage.setItem("ea_suggested_teacher", GOALS.find((x) => x.k === k).t); } catch {} };
   return (
     <div className="guide" data-reveal style={{ "--delay": ".4s" }} aria-live="polite">
-      <div className="guide-head">
-        <span className="guide-face"><img src="/teachers/lahari.webp" alt="Lahari, founder of EduAgent" width={56} height={56} /></span>
+      <figure className="guide-photo">
+        <img src="/teachers/lahari-full.webp" alt="Lahari, founder of EduAgent" width={480} height={558} />
+        <figcaption>Lahari<span className="hide-sm"> · founder</span></figcaption>
+      </figure>
+      <div className="guide-body">
         <div className="guide-bubble">
-          {!g ? <><b>Hi, I'm Lahari.</b> What do you need right now? I'll suggest your teacher.</>
-              : <><b>Try {t.n}.</b> {g.why}</>}
+          {!g ? <><b>Hi, I'm Lahari!</b> Tell me what you need and I'll suggest the right teacher for you.</>
+              : <><b>I'd pick {t.n} for you.</b> {g.why}</>}
         </div>
+        {!g ? (
+          <>
+            <span className="guide-cue"><Icon name="corner-down-right" size={16} /> Tap one</span>
+            <div className="guide-chips" role="group" aria-label="Your goal">
+              {GOALS.map((x) => <button key={x.k} type="button" className="gchip" onClick={() => pick(x.k)}><Icon name={x.icon} size={15} /> {x.label}</button>)}
+            </div>
+          </>
+        ) : (
+          <div className="guide-pick">
+            <TeacherAvatar id={t.id} size="lg" aiTag />
+            <div className="gp-txt"><b>{t.n}</b><span className="muted small">{t.s} · {t.plan}</span></div>
+            <div className="row">
+              <a className="btn primary sm" href={ctaHref}>{user ? "Open my modules" : `Start with ${t.n.split(" ").pop()}`}</a>
+              <button type="button" className="btn ghost sm" onClick={() => setGoal(null)}>Change</button>
+            </div>
+          </div>
+        )}
       </div>
-      {!g ? (
-        <div className="guide-chips" role="group" aria-label="Your goal">
-          {GOALS.map((x) => <button key={x.k} type="button" className="gchip" onClick={() => pick(x.k)}><Icon name={x.icon} size={15} /> {x.label}</button>)}
-        </div>
-      ) : (
-        <div className="guide-pick">
-          <TeacherAvatar id={t.id} size="lg" aiTag />
-          <div className="gp-txt"><b>{t.n}</b><span className="muted small">{t.s} · {t.plan}</span></div>
-          <a className="btn primary sm" href={ctaHref}>{user ? "Open my modules" : `Start with ${t.n.split(" ").pop()}`}</a>
-          <button type="button" className="btn ghost sm" onClick={() => setGoal(null)}>Change</button>
-        </div>
-      )}
     </div>
   );
 }
