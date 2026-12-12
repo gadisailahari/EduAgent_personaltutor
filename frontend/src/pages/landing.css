@@ -400,7 +400,7 @@
 .lp .c3d-controls > button { display: inline-grid; place-items: center; }
 .lp .t3d .t-avatar { margin-bottom: 4px; }
 
-/* opening guide (founder portrait) */
+/* opening guide (portrait) */
 .lp .guide { margin-top: 26px; max-width: 600px; display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: start;
   padding: 14px; border-radius: 22px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
 .lp .guide-photo { margin: 0; position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 480 / 558;
