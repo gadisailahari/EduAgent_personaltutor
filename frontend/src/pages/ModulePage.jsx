@@ -9,30 +9,31 @@ import TeacherPicker from "../components/TeacherPicker.jsx";
 import { useTrialPref } from "./LessonPage.jsx";
 import { PlanCard } from "../components/StudyPlan.jsx";
 import Rich from "../components/Rich.jsx";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
-const TABS = [["learn", "🧑‍🏫 Learn"], ["material", "📚 Material"], ["chat", "💬 Chat"], ["roadmap", "🗺️ Roadmap"], ["settings", "⚙️ Settings"]];
-const STATUS = { passed: ["✅", "Passed"], review: ["⚠️", "Review"], next: ["👉", "Up next"], todo: ["⬜", ""] };
+const TABS = [["learn", "Learn", "presentation"], ["material", "Material", "library"], ["chat", "Chat", "message-square"], ["roadmap", "Roadmap", "map"], ["settings", "Settings", "settings"]];
+const STATUS = { passed: ["circle-check", "Passed"], review: ["alert", "Review"], next: ["arrow-right", "Up next"], todo: ["circle", ""] };
 
 export default function ModulePage({ id, tab = "learn", session, teachers }) {
   const [mod, setMod] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => { setMod(null); api.module(id).then((r) => setMod(r.module)).catch((e) => setError(e.message)); }, [id]);
-  if (error) return <div className="page"><div className="status bad">{error}</div><a href={href("/app")}>← Back</a></div>;
+  if (error) return <div className="page"><div className="status bad">{error}</div><a href={href("/app")}><Icon name="arrow-left" size={14} /> Back</a></div>;
   if (!mod) return <div className="page"><div className="status"><span className="spinner" /> Loading…</div></div>;
 
   return (
     <div className="page">
       <div className="mod-head">
-        <a className="crumb" href={href("/app")}>← My modules</a>
+        <a className="crumb" href={href("/app")}><Icon name="arrow-left" size={14} /> My modules</a>
         <div className="row between wrap">
           <div className="row">
-            <span className="avatar xl">{session.user.ai ? mod.teacher.emoji : "📄"}</span>
+            <TeacherAvatar id={session.user.ai ? mod.teacher.id : "notes"} size="xl" />
             <div><h1>{mod.name}</h1><p className="muted">{session.user.ai ? <>with <b>{mod.teacher.name}</b></> : <>taught from <b>your documents</b></>}{mod.description ? ` · ${mod.description}` : ""}</p></div>
           </div>
           <div className="row"><Ring pct={mod.completion} size={58} /><span className="muted small">{mod.topics_list.filter((t) => t.status === "passed").length}/{mod.topics} topics passed</span></div>
         </div>
         <div className="tabs">
-          {TABS.map(([k, label]) => <a key={k} className={tab === k ? "on" : ""} href={href(`/m/${id}/${k}`)}>{label}</a>)}
+          {TABS.map(([k, label, icon]) => <a key={k} className={tab === k ? "on" : ""} href={href(`/m/${id}/${k}`)}><Icon name={icon} size={16} /> {label}</a>)}
         </div>
       </div>
       {tab === "learn" && <Learn mod={mod} session={session} teachers={teachers} onChanged={setMod} />}
@@ -55,7 +56,7 @@ function Learn({ mod, session, teachers, onChanged }) {
     <div className="learn">
       <PlanCard mod={mod} teachers={teachers} onChanged={onChanged} />
       <form className="card teach-any" onSubmit={(e) => { e.preventDefault(); ask.trim() && lesson("", ask.trim()); }}>
-        <label>{session.user.ai ? "🧑‍🏫 Teach me anything: a topic, a question, or paste a homework problem" : "📄 Teach me a part of my notes: type a topic from your documents"}</label>
+        <label className="row"><Icon name={session.user.ai ? "presentation" : "file-text"} size={16} /> {session.user.ai ? "Teach me anything: a topic, a question, or paste a homework problem" : "Teach me a part of my notes: type a topic from your documents"}</label>
         {!session.user.ai && session.user.usage?.trial_left > 0 && <TrialToggle left={session.user.usage.trial_left} verify={session.user.usage.needs_verify} />}
         {!session.user.ai && !mod.notes_list.length && !(session.user.usage?.trial_left > 0) && <p className="muted small">The Free plan teaches from your own documents. <a href={href(`/m/${mod.id}/material`)}>Add your notes first</a>, or <a href={href("/plans")}>upgrade</a> for AI teachers who can teach any topic.</p>}
         <div className="row">
@@ -69,8 +70,8 @@ function Learn({ mod, session, teachers, onChanged }) {
           <div><span className="eyebrow">Up next</span><h2>{prettyTopic(next.topic)}</h2>
             {!!next.prerequisites.length && <p className="muted">Builds on: {next.prerequisites.map(prettyTopic).join(", ")}</p>}</div>
           <div className="row wrap">
-            <button className="btn primary" disabled={!session.ai_ready} onClick={() => lesson(next.topic)}>▶ Start blackboard lesson</button>
-            <button className="btn" disabled={!session.ai_ready} onClick={() => quiz(next.topic)}>📝 Quiz me</button>
+            <button className="btn primary" disabled={!session.ai_ready} onClick={() => lesson(next.topic)}><Icon name="play" size={16} /> Start blackboard lesson</button>
+            <button className="btn" disabled={!session.ai_ready} onClick={() => quiz(next.topic)}><Icon name="clipboard-check" size={16} /> Quiz me</button>
           </div>
         </div>
       )}
@@ -82,7 +83,7 @@ function Learn({ mod, session, teachers, onChanged }) {
           <ol className="topic-list">
             {mod.topics_list.map((t) => (
               <li key={t.topic} className={t.status}>
-                <span className="t-icon">{STATUS[t.status][0]}</span>
+                <span className={`t-icon st-${t.status}`}><Icon name={STATUS[t.status][0]} size={18} /></span>
                 <span className="t-name">{prettyTopic(t.topic)}{STATUS[t.status][1] && <em>{STATUS[t.status][1]}</em>}</span>
                 <span className="t-actions">
                   <button className="btn sm" disabled={!session.ai_ready} onClick={() => lesson(t.topic)}>Teach</button>
@@ -95,13 +96,13 @@ function Learn({ mod, session, teachers, onChanged }) {
         <div className="side-col">
           <div className="card">
             <h3>Progress</h3>
-            {mod.weak.length ? <p>⚠️ Needs review: <b>{mod.weak.map(prettyTopic).join(", ")}</b></p> : <p className="muted">No weak topics yet.</p>}
+            {mod.weak.length ? <p><Icon name="alert" size={15} /> Needs review: <b>{mod.weak.map(prettyTopic).join(", ")}</b></p> : <p className="muted">No weak topics yet.</p>}
             {!!mod.recent_quizzes.length && (
               <ul className="recent">{mod.recent_quizzes.map((q, i) => <li key={i}><span>{prettyTopic(q.topic)}</span><b>{q.score}/{q.total}</b></li>)}</ul>
             )}
             <button className="btn sm" disabled={rBusy || !session.ai_ready} onClick={async () => {
               setRBusy(true); try { setReport((await api.report(mod.id)).report); } catch (e) { setReport(e.message); } finally { setRBusy(false); }
-            }}>{rBusy ? "Writing…" : session.user.ai ? `💬 Note from ${mod.teacher.name}` : "📊 Progress summary"}</button>
+            }}>{rBusy ? "Writing…" : session.user.ai ? <><Icon name="message-square" size={15} /> Note from {mod.teacher.name}</> : <><Icon name="chart-column" size={15} /> Progress summary</>}</button>
             {report && <div className="report"><Rich text={report} /></div>}
           </div>
           <div className="card">
@@ -120,7 +121,7 @@ function TrialToggle({ left, verify }) {
   return (
     <label className="check trial-toggle">
       <input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); try { localStorage.setItem("eduagent_use_trial", e.target.checked ? "1" : "0"); } catch { /* ignore */ } }} />
-      <span>✨ Use my <b>{left} free AI lesson{left === 1 ? "" : "s"}</b> with Mia{verify ? " (confirm your email first)" : ""}. Untick to learn from your notes without AI and save them for later.</span>
+      <span><Icon name="sparkles" size={14} /> Use my <b>{left} free AI lesson{left === 1 ? "" : "s"}</b> with Mia{verify ? " (confirm your email first)" : ""}. Untick to learn from your notes without AI and save them for later.</span>
     </label>
   );
 }
@@ -128,18 +129,18 @@ function TrialToggle({ left, verify }) {
 function Locked({ what }) {
   return (
     <div className="card center-card locked-card">
-      <div style={{ fontSize: 44 }}>🔒</div>
+      <div className="limit-ico"><Icon name="lock" size={36} strokeWidth={1.6} /></div>
       <h2>{what} is part of Plus, Pro and Premium</h2>
       <p className="muted">On the Free plan you learn from your own documents: lessons on the blackboard and quizzes made from your notes, with no AI.
         Upgrade to talk with an AI teacher, ask questions mid-lesson and learn any topic.</p>
-      <a className="btn primary" href={href("/plans")}>⭐ See plans</a>
+      <a className="btn primary" href={href("/plans")}><Icon name="crown" size={15} /> See plans</a>
     </div>
   );
 }
 
 function Roadmap({ mod, onChanged, aiReady, ai }) {
   const [text, setText] = useState(mod.topics_text); const [busy, setBusy] = useState(""); const [msg, setMsg] = useState("");
-  const run = async (label, fn) => { setBusy(label); setMsg(""); try { const r = await fn(); onChanged(r.module); setText(r.module.topics_text); setMsg("Saved ✓"); } catch (e) { setMsg(e.message); } finally { setBusy(""); } };
+  const run = async (label, fn) => { setBusy(label); setMsg(""); try { const r = await fn(); onChanged(r.module); setText(r.module.topics_text); setMsg("Saved"); } catch (e) { setMsg(e.message); } finally { setBusy(""); } };
   return (
     <div className="card">
       <h3>Roadmap</h3>
@@ -147,7 +148,7 @@ function Roadmap({ mod, onChanged, aiReady, ai }) {
       <textarea rows={14} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="row wrap">
         <button className="btn primary" disabled={!!busy} onClick={() => run("Saving…", () => api.saveTopics(mod.id, text))}>Save roadmap</button>
-        <button className="btn" disabled={!!busy || (ai && !aiReady)} onClick={() => run(ai ? "Drafting from your material…" : "Reading your headings…", () => api.draftTopics(mod.id))}>{ai ? "✨ Redraft from my material" : "📑 Make topics from my notes' headings"}</button>
+        <button className="btn" disabled={!!busy || (ai && !aiReady)} onClick={() => run(ai ? "Drafting from your material…" : "Reading your headings…", () => api.draftTopics(mod.id))}>{ai ? <><Icon name="sparkles" size={15} /> Redraft from my material</> : <><Icon name="list" size={15} /> Make topics from my notes' headings</>}</button>
         {busy && <span className="status"><span className="spinner" /> {busy}</span>}
         {msg && !busy && <span className="muted">{msg}</span>}
       </div>
@@ -166,7 +167,7 @@ function Settings({ mod, teachers, onChanged }) {
       <label>Teacher</label><TeacherPicker teachers={teachers} value={teacher} onChange={setTeacher} />
       <div className="row">
         <button className="btn primary" onClick={async () => {
-          try { const r = await api.updateModule(mod.id, { name, description: goal, teacher_id: teacher }); onChanged(r.module); setMsg("Saved ✓"); }
+          try { const r = await api.updateModule(mod.id, { name, description: goal, teacher_id: teacher }); onChanged(r.module); setMsg("Saved"); }
           catch (e) { setMsg(e.message); }
         }}>Save</button>
         {msg && <span className="muted">{msg}</span>}

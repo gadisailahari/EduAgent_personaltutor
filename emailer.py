@@ -26,7 +26,7 @@ def _layout(title: str, body_html: str, button: tuple = None) -> str:
            f'border-radius:10px;font-weight:700;text-decoration:none">{button[0]}</a></p>'
            f'<p style="color:#777;font-size:13px">Or paste this link into your browser:<br>{button[1]}</p>') if button else ""
     return f"""<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#1b1b1b">
-<div style="font-size:22px;font-weight:700">🖍️ EduAgent</div><h2 style="margin:18px 0 8px">{title}</h2>
+<div style="font-size:22px;font-weight:700">Edu<span style="color:#b8962e">Agent</span></div><h2 style="margin:18px 0 8px">{title}</h2>
 {body_html}{btn}<p style="color:#999;font-size:12px;margin-top:30px">You got this email because of your EduAgent account.
 If you didn't ask for it, you can ignore it.</p></div>"""
 
@@ -57,5 +57,5 @@ def send_reset(to: str, name: str, link: str) -> bool:
 
 
 def send_verify(to: str, name: str, link: str) -> bool:
-    return send(to, "Confirm your email for EduAgent", f"Welcome, {name}! 👋",
+    return send(to, "Confirm your email for EduAgent", f"Welcome, {name}!",
                 "<p>Confirm your email to unlock your free AI lessons with Mia.</p>", ("Confirm my email", link))

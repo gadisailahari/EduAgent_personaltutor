@@ -3,15 +3,17 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../router.js";
 import { prettyTopic } from "../topic.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const at9 = (days) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(9, 0, 0, 0); return d.toISOString(); };
 
 const Q = {
-  level: [["beginner", "🌱 New to it", "I'm starting from scratch"], ["intermediate", "📘 Some basics", "I know parts of it"], ["advanced", "🚀 Confident", "I mostly know it"]],
-  deadline: [["tomorrow", "⏰ Tomorrow"], ["week", "📅 This week"], ["two_weeks", "🗓️ In 2 weeks"], ["month", "📆 This month"], ["none", "∞ No deadline"]],
+  level: [["beginner", "New to it", "I'm starting from scratch", "signal-low"], ["intermediate", "Some basics", "I know parts of it", "signal-medium"], ["advanced", "Confident", "I mostly know it", "signal-high"]],
+  deadline: [["tomorrow", "Tomorrow", null, "alarm-clock"], ["week", "This week", null, "calendar"], ["two_weeks", "In 2 weeks", null, "calendar-days"], ["month", "This month", null, "calendar-range"], ["none", "No deadline", null, "infinity"]],
   minutes: [[15, "15 min"], [30, "30 min"], [60, "1 hour"], [120, "2+ hours"]],
-  goal: [["pass", "✅ Just pass", "Get through the exam"], ["top", "🏆 Top grade", "Aim for the best mark"], ["deep", "🧠 Deep understanding", "Really get it"]],
+  minutesIcon: "timer",
+  goal: [["pass", "Just pass", "Get through the exam", "circle-check"], ["top", "Top grade", "Aim for the best mark", "trophy"], ["deep", "Deep understanding", "Really get it", "brain"]],
 };
 const DEADLINE_DAYS = { tomorrow: 1, week: 6, two_weeks: 14, month: 30 };
 
@@ -24,9 +26,9 @@ export function toAnswers(a) {
 function Chips({ options, value, onChange }) {
   return (
     <div className="chips">
-      {options.map(([v, label, sub]) => (
+      {options.map(([v, label, sub, icon]) => (
         <button type="button" key={v} className={`chip ${value === v ? "on" : ""}`} aria-pressed={value === v} onClick={() => onChange(v)}>
-          <b>{label}</b>{sub && <small>{sub}</small>}
+          <b>{icon && <Icon name={icon} size={16} />}{label}</b>{sub && <small>{sub}</small>}
         </button>
       ))}
     </div>
@@ -39,9 +41,9 @@ export function PlanQuestions({ value, onChange }) {
     <div className="plan-q">
       <label>How well do you know it?</label><Chips options={Q.level} value={value.level} onChange={set("level")} />
       <label>When is your exam or deadline?</label>
-      <Chips options={[...Q.deadline, ["date", "📌 Pick a date"]]} value={value.deadline} onChange={set("deadline")} />
+      <Chips options={[...Q.deadline, ["date", "Pick a date", null, "pin"]]} value={value.deadline} onChange={set("deadline")} />
       {value.deadline === "date" && <input type="date" min={today()} value={value.date || ""} onChange={(e) => set("date")(e.target.value)} style={{ maxWidth: 220 }} />}
-      <label>How much time a day?</label><Chips options={Q.minutes} value={value.minutes} onChange={set("minutes")} />
+      <label>How much time a day?</label><Chips options={Q.minutes.map(([v, l]) => [v, l, null, "timer"])} value={value.minutes} onChange={set("minutes")} />
       <label>What's your goal?</label><Chips options={Q.goal} value={value.goal} onChange={set("goal")} />
     </div>
   );
@@ -55,12 +57,12 @@ export function PlanResult({ plan, modes, teachers, mode, setMode, teacher, setT
   return (
     <div className="plan-result">
       <div className="pr-teacher">
-        <span className="avatar xl">{assigned?.emoji}</span>
+        <TeacherAvatar id={assigned?.id || teacher} size="xl" />
         <div>
           <span className="eyebrow">{teacher === plan.best_teacher ? "Your best match" : "Your teacher"}</span>
           <h3>{assigned?.name} <span className="muted small">· {assigned?.tagline}</span></h3>
           <p>{plan.reasons[0]}</p>
-          {plan.teacher_note && teacher !== plan.best_teacher && <p className="small hint">⭐ {plan.teacher_note}</p>}
+          {plan.teacher_note && teacher !== plan.best_teacher && <p className="small hint"><Icon name="crown" size={14} /> {plan.teacher_note}</p>}
         </div>
       </div>
       <label>Lesson depth <span className="muted small">(sets how long each lesson is, and how many AI tokens it uses)</span></label>
@@ -86,12 +88,12 @@ export function PlanResult({ plan, modes, teachers, mode, setMode, teacher, setT
         </div>
       </>)}
       {!plan.schedule.length && <p className="muted small">Add topics to your roadmap and I'll turn them into a day-by-day schedule.</p>}
-      <p className={`budget ${plan.budget.fits ? "" : "warn"}`}>🔋 {plan.budget.text}</p>
+      <p className={`budget ${plan.budget.fits ? "" : "warn"}`}><Icon name="battery-medium" size={16} /> {plan.budget.text}</p>
       <details className="pick-teacher"><summary>Choose a different teacher</summary>
         <div className="teacher-mini">
           {teachers.map((t) => (
             <button type="button" key={t.id} disabled={t.locked} className={`chip ${teacher === t.id ? "on" : ""}`} onClick={() => setTeacher(t.id)}>
-              <b>{t.emoji} {t.name}</b><small>{t.locked ? `🔒 ${t.plan_needed}` : t.tagline}</small>
+              <b><TeacherAvatar id={t.id} size="sm" /> {t.name}</b><small>{t.locked ? <><Icon name="lock" size={12} /> {t.plan_needed}</> : t.tagline}</small>
             </button>
           ))}
         </div>
@@ -151,14 +153,14 @@ export function PlanCard({ mod, teachers, onChanged }) {
   if (editing || !p) {
     if (!editing) return (
       <div className="card plan-card-cta">
-        <div><b>🎯 Get a personal study plan</b><p className="muted small">Answer four quick questions and I'll pick the best teacher, lesson depth and a day-by-day schedule for you.</p></div>
+        <div><b className="row"><Icon name="route" size={17} /> Get a personal study plan</b><p className="muted small">Answer four quick questions and I'll pick the best teacher, lesson depth and a day-by-day schedule for you.</p></div>
         <button className="btn primary sm" onClick={() => setEditing(true)}>Plan it for me</button>
       </div>
     );
     const a = p?.answers;
     const initial = a ? { level: a.level, goal: a.goal, minutes: a.minutes, deadline: a.deadline ? "date" : "none", date: a.deadline ? a.deadline.slice(0, 10) : "" } : undefined;
     return (
-      <div className="card"><h3 style={{ marginTop: 0 }}>🎯 Your study plan</h3>
+      <div className="card"><h3 className="row" style={{ marginTop: 0 }}><Icon name="route" size={20} /> Your study plan</h3>
         <PlanBuilder moduleId={mod.id} teachers={teachers} initial={initial} onCancel={() => setEditing(false)}
           onSave={async (body) => { const r = await api.savePlan(mod.id, body); onChanged(r.module); setEditing(false); }} />
       </div>
@@ -170,7 +172,7 @@ export function PlanCard({ mod, teachers, onChanged }) {
   return (
     <div className="card plan-card">
       <div className="pc-head">
-        <span className="avatar">{t.emoji}</span>
+        <TeacherAvatar id={p.teacher} />
         <div>
           <b>{t.name} · {p.mode_info?.name} lessons</b>
           <span className="muted small">{countdown(p.answers.deadline) || "No deadline"} · {p.answers.minutes} min a day · goal: {{ pass: "pass", top: "top grade", deep: "deep understanding" }[p.answers.goal]}</span>
@@ -179,7 +181,7 @@ export function PlanCard({ mod, teachers, onChanged }) {
       </div>
       {p.tips.map((x) => (
         <div key={x.id} className="coach-tip">
-          <span>🧭 <b>Coach:</b> {x.text}</span>
+          <span><Icon name="compass" size={16} /> <b>Coach:</b> {x.text}</span>
           <span className="row"><button className="btn primary sm" onClick={() => tip(x.id, "apply")}>Apply</button><button className="btn ghost sm" onClick={() => tip(x.id, "dismiss")}>Not now</button></span>
         </div>
       ))}
@@ -188,9 +190,9 @@ export function PlanCard({ mod, teachers, onChanged }) {
           <span className="eyebrow">{todayTopics ? "Today" : `Next: ${new Date(p.today.date + "T12:00").toLocaleDateString(undefined, { weekday: "long" })}`}</span>
           <div className="pc-topics">
             {p.today.topics.map((tp) => p.today.kind === "review"
-              ? <button key={tp} className="btn sm" onClick={() => navigate(`/m/${mod.id}/quiz`, { topic: (mod.weak[0] || mod.topics_list[0]?.topic || "") })}>📝 {tp}</button>
+              ? <button key={tp} className="btn sm" onClick={() => navigate(`/m/${mod.id}/quiz`, { topic: (mod.weak[0] || mod.topics_list[0]?.topic || "") })}><Icon name="clipboard-check" size={14} /> {tp}</button>
               : <span key={tp} className="pc-topic">{prettyTopic(tp)}
-                  <button className="btn primary sm" onClick={() => navigate(`/m/${mod.id}/lesson`, { topic: tp })}>▶ Learn</button>
+                  <button className="btn primary sm" onClick={() => navigate(`/m/${mod.id}/lesson`, { topic: tp })}><Icon name="play" size={14} /> Learn</button>
                   <button className="btn ghost sm" onClick={() => navigate(`/m/${mod.id}/quiz`, { topic: tp })}>Quiz</button></span>)}
           </div>
         </div>

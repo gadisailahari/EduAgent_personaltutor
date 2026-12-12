@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Board from "./Board.jsx";
 import { speak, stopSpeaking, estimateSeconds, speechSupported } from "../speech.js";
 import { api } from "../api.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 const QUICK = ["Give me another example", "Explain that differently", "Go slower, simpler please", "Why does that work?"];
 
@@ -87,18 +88,18 @@ export default function LessonPlayer({ lesson, moduleId, teacher, onQuiz, onExit
     <div className={`player ${demo ? "demo" : ""}`}>
       {!demo && (
         <div className="player-top">
-          <button className="btn ghost sm" onClick={onExit}>← Back</button>
+          <button className="btn ghost sm" onClick={onExit}><Icon name="arrow-left" size={15} /> Back</button>
           <div className="player-title">
             <strong>{lesson.title}</strong>
             <span className="muted">Step {cur + 1} of {steps.length}{lesson.used_notes ? " · from your notes" : ""}
-              {lesson.saved && <> · 💾 saved lesson{onFresh && <> · <a href="#" onClick={(e) => { e.preventDefault(); onFresh(); }}>↻ new version</a></>}</>}
-              {lesson.trial_left !== undefined && <> · ✨ free AI lesson ({lesson.trial_left} left)</>}
-              {lesson.depth && lesson.depth !== "standard" && <> · {{ glimpse: "⚡ Glimpse", focused: "🎯 Focused", deep: "🔭 Deep dive" }[lesson.depth]}</>}</span>
+              {lesson.saved && <> · <Icon name="save" size={13} /> saved lesson{onFresh && <> · <a href="#" onClick={(e) => { e.preventDefault(); onFresh(); }}><Icon name="refresh-cw" size={13} /> new version</a></>}</>}
+              {lesson.trial_left !== undefined && <> · <Icon name="sparkles" size={13} /> free AI lesson ({lesson.trial_left} left)</>}
+              {lesson.depth && lesson.depth !== "standard" && <> · <Icon name={{ glimpse: "zap", focused: "crosshair", deep: "telescope" }[lesson.depth]} size={13} /> {{ glimpse: "Glimpse", focused: "Focused", deep: "Deep dive" }[lesson.depth]}</>}</span>
           </div>
           <div className="player-opts">
             {speechSupported && (
               <button className={`btn sm ${voiceOn ? "primary" : "ghost"}`} onClick={() => { setVoiceOn((v) => !v); setVoiceIssue(false); }}
-                title="Teacher speaks aloud">{voiceOn ? "🔊 Voice on" : "🔇 Voice off"}</button>
+                title="Teacher speaks aloud">{voiceOn ? <><Icon name="volume-2" size={15} /> Voice on</> : <><Icon name="volume-x" size={15} /> Voice off</>}</button>
             )}
             <select value={rate} onChange={(e) => setRate(+e.target.value)} title="Speed" className="sm">
               <option value={0.85}>0.85×</option><option value={1}>1×</option>
@@ -108,19 +109,19 @@ export default function LessonPlayer({ lesson, moduleId, teacher, onQuiz, onExit
         </div>
       )}
       <div className="progress-line"><div style={{ width: `${progress}%` }} /></div>
-      {voiceIssue && !demo && <div className="voice-note">🔇 Your browser couldn't play the voice, so subtitles only. Try Chrome, Edge or Safari, then turn 🔊 back on.</div>}
+      {voiceIssue && !demo && <div className="voice-note"><Icon name="volume-x" size={15} /> Your browser couldn't play the voice, so subtitles only. Try Chrome, Edge or Safari, then turn the voice back on.</div>}
 
       <div className="board-frame">
         <Board steps={steps} current={cur} upto={upto} revealed={revealed} onJump={demo ? null : go} />
         {finished && !demo && (
           <div className="done-card">
-            <div className="done-emoji">🎉</div>
+            <div className="done-emoji"><Icon name="party-popper" size={44} strokeWidth={1.6} /></div>
             <h3>Lesson complete!</h3>
             <p>Lock it in with a quick quiz, or ask anything that's still fuzzy.</p>
             <div className="row center wrap">
-              <button className="btn primary" onClick={onQuiz}>📝 Quiz me on this</button>
-              <button className="btn" onClick={() => go(0)}>↺ Replay lesson</button>
-              {onNewLesson && <button className="btn ghost" onClick={onNewLesson}>Next topic →</button>}
+              <button className="btn primary" onClick={onQuiz}><Icon name="clipboard-check" size={16} /> Quiz me on this</button>
+              <button className="btn" onClick={() => go(0)}><Icon name="rotate-ccw" size={16} /> Replay lesson</button>
+              {onNewLesson && <button className="btn ghost" onClick={onNewLesson}>Next topic <Icon name="arrow-right" size={16} /></button>}
             </div>
           </div>
         )}
@@ -128,22 +129,22 @@ export default function LessonPlayer({ lesson, moduleId, teacher, onQuiz, onExit
 
       <div className="caption">
         <div className="caption-who">
-          <span className={`avatar ${playing && voiceOn ? "talking" : ""}`}>{teacher?.emoji || "🎓"}</span>
+          <TeacherAvatar id={teacher?.id} className={playing && voiceOn ? "talking" : ""} />
           <span className="who-name">{teacher?.name || "Teacher"}</span>
         </div>
         <p className="caption-text">{asking ? "Let me think about that…" : step?.say}</p>
         <div className="caption-controls">
-          <button className="icon-btn" onClick={() => go(cur - 1)} disabled={cur === 0} title="Previous step">⏮</button>
+          <button className="icon-btn" onClick={() => go(cur - 1)} disabled={cur === 0} title="Previous step" aria-label="Previous step"><Icon name="skip-back" size={18} /></button>
           <button className="icon-btn big" onClick={() => { if (playing) { stopSpeaking(); setPlaying(false); } else go(cur); }}
-            title={playing ? "Pause" : "Play"}>{playing ? "⏸" : "▶"}</button>
-          <button className="icon-btn" onClick={() => go(cur + 1)} disabled={cur >= steps.length - 1} title="Next step">⏭</button>
+            title={playing ? "Pause" : "Play"}>{playing ? <Icon name="pause" size={22} /> : <Icon name="play" size={22} />}</button>
+          <button className="icon-btn" onClick={() => go(cur + 1)} disabled={cur >= steps.length - 1} title="Next step" aria-label="Next step"><Icon name="skip-forward" size={18} /></button>
         </div>
       </div>
 
       {!demo && lesson.mode === "notes" && (
         <div className="ask-bar notes-mode">
-          <span>📄 Teaching straight from your documents (Free plan, no AI).</span>
-          <a className="btn sm" href="#/plans">⭐ Upgrade to ask questions mid-lesson</a>
+          <span className="row"><Icon name="file-text" size={15} /> Teaching straight from your documents (Free plan, no AI).</span>
+          <a className="btn sm" href="#/plans"><Icon name="crown" size={14} /> Upgrade to ask questions mid-lesson</a>
         </div>
       )}
       {!demo && lesson.mode !== "notes" && (
@@ -154,7 +155,7 @@ export default function LessonPlayer({ lesson, moduleId, teacher, onQuiz, onExit
           <form className="ask-form" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
             <input ref={inputRef} value={question} onChange={(e) => setQuestion(e.target.value)}
               onFocus={() => { if (playing) { stopSpeaking(); setPlaying(false); } }}
-              placeholder="✋ Interrupt with a question… (the lesson pauses while you type)" disabled={asking} />
+              placeholder="Interrupt with a question… (the lesson pauses while you type)" disabled={asking} />
             <button className="btn primary" disabled={asking || !question.trim()}>{asking ? "Thinking…" : "Ask"}</button>
           </form>
           {error && <div className="error-text">{error}</div>}

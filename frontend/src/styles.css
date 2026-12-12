@@ -387,3 +387,31 @@ label { display: block; font-weight: 600; font-size: .9rem; margin: 14px 0 6px; 
 .pc-topic { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--card-2); }
 .pc-topic > .btn:first-of-type { margin-left: auto; }
 @media (max-width: 560px) { .sched-day { grid-template-columns: 1fr; } .pr-teacher { flex-direction: column; } }
+
+/* ---------------- icon system (Lucide, as used by 21st.dev components) */
+.ico { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; }
+.btn, .chip b, .pill, .lock-tag, .crumb, .feedback-fab, .admin-mark, .float-chip { display: inline-flex; align-items: center; gap: 7px; }
+label.row, b.row, h2.row, h3.row, p.row { gap: 8px; align-items: center; }
+.btn { justify-content: center; }
+.chip b { gap: 8px; }
+.tabs a { display: inline-flex; align-items: center; gap: 7px; }
+.tabs a .ico { opacity: .75; } .tabs a.on .ico { opacity: 1; }
+.logo-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 8px; border-radius: 9px; transform: none;
+  color: #101613; background: linear-gradient(145deg, var(--yellow), #e9c95a); box-shadow: 0 4px 14px rgba(246,226,122,.25); }
+.logo-mark .ico { vertical-align: 0; }
+/* teacher avatars: tinted rounded square with the teacher's own icon */
+.t-avatar { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 30%; color: var(--tc);
+  background: color-mix(in srgb, var(--tc) 14%, #13201b); border: 1.5px solid color-mix(in srgb, var(--tc) 45%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+.t-avatar .ico { vertical-align: 0; }
+.t-avatar.talking { animation: talk .5s ease-in-out infinite alternate; box-shadow: 0 0 0 5px color-mix(in srgb, var(--tc) 22%, transparent); }
+.t-avatar.bounce { animation: bounce 1.4s ease-in-out infinite; }
+/* status + feedback icons */
+.t-icon { display: inline-grid; place-items: center; }
+.t-icon.st-passed { color: var(--mint); } .t-icon.st-review { color: var(--orange); } .t-icon.st-next { color: var(--yellow); } .t-icon.st-todo { color: rgba(244,241,230,.25); }
+.limit-ico { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 18px; color: var(--yellow);
+  background: rgba(246,226,122,.1); border: 1px solid rgba(246,226,122,.3); }
+.limit-ico.ok { color: var(--mint); background: rgba(159,240,196,.1); border-color: rgba(159,240,196,.35); }
+.done-emoji { color: var(--yellow); } .drop-icon { color: var(--yellow); }
+.callout .icon { display: inline-grid; place-items: center; }
+.ok-text .ico, .error-text .ico { vertical-align: -0.2em; }

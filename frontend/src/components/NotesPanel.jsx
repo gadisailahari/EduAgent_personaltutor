@@ -1,6 +1,7 @@
 // Add study material: files & photos (drag-and-drop), YouTube / Google Docs links, or pasted text.
 import { useRef, useState } from "react";
 import { api } from "../api.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 const ACCEPT = ".pdf,.docx,.md,.txt,.png,.jpg,.jpeg,.webp,image/*";
 
@@ -36,7 +37,7 @@ export default function NotesPanel({ module, onChanged, compact = false }) {
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }}
         onClick={() => fileRef.current?.click()}>
-        <div className="drop-icon">📂</div>
+        <div className="drop-icon"><Icon name="folder-up" size={34} strokeWidth={1.6} /></div>
         <b>Drop files here or click to upload</b>
         <span className="muted">PDF · Word · Markdown · text · photos & screenshots of notes or homework</span>
         <input ref={fileRef} type="file" multiple accept={ACCEPT} hidden
@@ -45,14 +46,14 @@ export default function NotesPanel({ module, onChanged, compact = false }) {
 
       <div className="notes-row">
         <form className="card inset" onSubmit={async (e) => { e.preventDefault(); if (await run("Fetching link…", () => api.linkNotes(module.id, url))) setUrl(""); }}>
-          <label>🎬 YouTube lecture or 📄 Google Doc link</label>
+          <label className="row"><Icon name="video" size={15} /> YouTube lecture or <Icon name="file-text" size={15} /> Google Doc link</label>
           <div className="row">
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtube.com/watch?v=… or docs.google.com/…" />
             <button className="btn" disabled={!url.trim() || !!busy}>Add</button>
           </div>
         </form>
         <form className="card inset" onSubmit={async (e) => { e.preventDefault(); if (await run("Saving…", () => api.pasteNotes(module.id, pTitle, pText))) { setPText(""); setPTitle(""); } }}>
-          <label>📋 Paste notes</label>
+          <label className="row"><Icon name="clipboard-paste" size={15} /> Paste notes</label>
           <input value={pTitle} onChange={(e) => setPTitle(e.target.value)} placeholder="Title (e.g. Lecture 3)" />
           <textarea value={pText} onChange={(e) => setPText(e.target.value)} rows={3} placeholder="Paste text…" />
           <button className="btn" disabled={!pText.trim() || !!busy}>Save notes</button>
@@ -69,7 +70,7 @@ export default function NotesPanel({ module, onChanged, compact = false }) {
           {module.notes_list?.map((f) => (
             <div key={f} className="file">
               <span>{fileIcon(f)} {f}</span>
-              <button className="icon-btn" title="Remove" onClick={() => confirm(`Remove ${f}?`) && run("Removing…", () => api.deleteNote(module.id, f))}>🗑️</button>
+              <button className="icon-btn" title="Remove" onClick={() => confirm(`Remove ${f}?`) && run("Removing…", () => api.deleteNote(module.id, f))} aria-label={`Remove ${f}`}><Icon name="trash" size={16} /></button>
             </div>
           ))}
         </div>
@@ -79,9 +80,8 @@ export default function NotesPanel({ module, onChanged, compact = false }) {
 }
 
 function fileIcon(f) {
-  if (f.startsWith("photo ")) return "🖼️";
-  if (f.startsWith("YouTube")) return "🎬";
-  if (f.endsWith(".pdf")) return "📕";
-  if (f.endsWith(".docx")) return "📘";
-  return "📝";
+  if (f.startsWith("photo ")) return <Icon name="image" size={18} />;
+  if (f.startsWith("YouTube")) return <Icon name="video" size={18} />;
+  if (f.endsWith(".pdf") || f.endsWith(".docx")) return <Icon name="file-text" size={18} />;
+  return <Icon name="file" size={18} />;
 }

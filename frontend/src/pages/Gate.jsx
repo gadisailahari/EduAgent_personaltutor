@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { href, navigate } from "../router.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 const LEVELS = ["beginner", "intermediate", "advanced"];
 
@@ -32,7 +33,7 @@ export default function Auth({ mode = "login", signup = "open", onDone }) {
   return (
     <div className="gate">
       <form className="card gate-card" onSubmit={submit}>
-        <a className="logo" href={href("/")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
+        <Logo href={href("/")} />
         <h2>{isSignup ? "Create your account" : "Welcome back"}</h2>
         <p className="muted">{isSignup ? "Your notes, taught on a blackboard." : "Log in to continue learning."}</p>
 
@@ -51,14 +52,14 @@ export default function Auth({ mode = "login", signup = "open", onDone }) {
             <div className="seg">{LEVELS.map((l) => <button type="button" key={l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>{l}</button>)}</div>
             {signup === "code" && !ref && (<><label>Invite code</label>
               <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="EduAgent is invite-only for now" /></>)}
-            {ref && <p className="ok-text small" style={{ marginTop: 10 }}>🎁 Invited by a friend: you'll both get bonus AI lessons.</p>}
+            {ref && <p className="ok-text small" style={{ marginTop: 10 }}><Icon name="gift" size={15} /> Invited by a friend: you'll both get bonus AI lessons.</p>}
             <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
               <span>I'm 13 or older and I agree to the <a href={href("/terms")} target="_blank" rel="noreferrer">Terms</a> and <a href={href("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a>.</span></label>
           </>)}
           {err && <div className="error-text">{err}</div>}
           {!isSignup && <p className="small" style={{ textAlign: "right", margin: "6px 0 0" }}><a href={href("/forgot")}>Forgot password?</a></p>}
           <button className="btn primary block" disabled={busy || !email || !password || (isSignup && (!name.trim() || !agree))}>
-            {busy ? "Please wait…" : isSignup ? "Create account →" : "Log in →"}
+            {busy ? "Please wait…" : isSignup ? "Create account" : "Log in"}
           </button>
         </>)}
         <p className="muted small center" style={{ marginTop: 16 }}>

@@ -2,12 +2,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { href, navigate } from "../router.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 function Card({ children }) {
   return (
     <div className="gate">
       <div className="card gate-card">
-        <a className="logo" href={href("/")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
+        <Logo href={href("/")} />
         {children}
       </div>
     </div>
@@ -68,7 +69,7 @@ export function Verify({ token, loggedIn, onDone }) {
   return (
     <Card>
       {state === "working" && <><span className="spinner big" /><h2>Confirming your email…</h2></>}
-      {state === "done" && <><div style={{ fontSize: 50 }}>✅</div><h2>Email confirmed!</h2>
+      {state === "done" && <><div className="limit-ico ok"><Icon name="circle-check" size={40} strokeWidth={1.6} /></div><h2>Email confirmed!</h2>
         <p className="muted">Your free AI lessons with Mia are unlocked.</p>
         <a className="btn primary block" href={href(loggedIn ? "/app" : "/login")}>{loggedIn ? "Start learning" : "Log in"}</a></>}
       {state === "error" && <><h2>That link didn't work</h2><p className="error-text">{err}</p>

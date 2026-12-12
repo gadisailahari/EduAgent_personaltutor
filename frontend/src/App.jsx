@@ -12,6 +12,7 @@ import PlansPage from "./pages/PlansPage.jsx";
 import { Forgot, Reset, Verify } from "./pages/AccountLinks.jsx";
 import { Terms, Privacy, Refunds, LegalLinks } from "./pages/Legal.jsx";
 import { installPrompt, startAnalytics } from "./pwa.js";
+import { Icon, TeacherAvatar, Logo } from "./icons.jsx";
 
 export default function App() {
   const route = useRoute();
@@ -63,15 +64,15 @@ function Shell({ session, onChanged, children }) {
   return (
     <div className="shell">
       <header className="topbar">
-        <a className="logo" href={href("/app")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
+        <Logo href={href("/app")} />
         <div className="row">
           <a className="btn ghost sm" href={href("/app")}>My modules</a>
-          {!session.user.is_admin && <a className="btn ghost sm plans-link" href={href("/plans")}>⭐ {session.user.plan === "free" ? "Upgrade" : "Plans"}</a>}
-          <button className="btn ghost sm" onClick={() => setOpen(true)}>👤 {session.user.name}</button>
+          {!session.user.is_admin && <a className="btn ghost sm plans-link" href={href("/plans")}><Icon name="crown" size={15} /> {session.user.plan === "free" ? "Upgrade" : "Plans"}</a>}
+          <button className="btn ghost sm" onClick={() => setOpen(true)}><Icon name="circle-user-round" size={16} /> {session.user.name}</button>
         </div>
       </header>
       {!session.ai_ready && (
-        <div className="banner">🔑 <b>No AI key is set</b>, so teachers can't teach yet. Add <code>ANTHROPIC_API_KEY</code> in Railway → tutor → Variables (or in your local <code>.env</code>).</div>
+        <div className="banner"><Icon name="key-round" size={16} /> <b>No AI key is set</b>, so teachers can't teach yet. Add <code>ANTHROPIC_API_KEY</code> in Railway → tutor → Variables (or in your local <code>.env</code>).</div>
       )}
       {session.user.email_enabled && !session.user.email_verified && <VerifyBanner trial={session.user.usage?.trial_left} />}
       <main>{children}</main>
@@ -86,8 +87,8 @@ function VerifyBanner({ trial }) {
   const [sent, setSent] = useState("");
   return (
     <div className="banner verify-banner">
-      📧 <b>Confirm your email</b>{trial > 0 ? ` to unlock your ${trial} free AI lessons with Mia.` : "."} Check your inbox for our link.
-      <button className="btn sm ghost" disabled={!!sent} onClick={async () => { try { await api.resendVerify(); setSent("Sent ✓"); } catch (e) { setSent(e.message); } }}>{sent || "Resend email"}</button>
+      <Icon name="mail" size={16} /> <b>Confirm your email</b>{trial > 0 ? ` to unlock your ${trial} free AI lessons with Mia.` : "."} Check your inbox for our link.
+      <button className="btn sm ghost" disabled={!!sent} onClick={async () => { try { await api.resendVerify(); setSent("Sent"); } catch (e) { setSent(e.message); } }}>{sent || "Resend email"}</button>
     </div>
   );
 }
@@ -97,12 +98,12 @@ function FeedbackButton() {
   const [text, setText] = useState("");
   const [state, setState] = useState("");
   return (<>
-    <button className="feedback-fab" onClick={() => { setOpen(true); setState(""); }} title="Send feedback">💬 Feedback</button>
+    <button className="feedback-fab" onClick={() => { setOpen(true); setState(""); }} title="Send feedback"><Icon name="message-square" size={16} /> Feedback</button>
     {open && (
       <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
         <div className="modal card">
-          <div className="row between"><h2 style={{ margin: 0 }}>Send feedback</h2><button className="icon-btn" onClick={() => setOpen(false)}>✕</button></div>
-          {state === "sent" ? <><p>🙏 Thank you! We read every message.</p><button className="btn block" onClick={() => setOpen(false)}>Close</button></> : <>
+          <div className="row between"><h2 style={{ margin: 0 }}>Send feedback</h2><button className="icon-btn" aria-label="Close" onClick={() => setOpen(false)}><Icon name="x" /></button></div>
+          {state === "sent" ? <><p className="row"><Icon name="heart" size={18} /> Thank you! We read every message.</p><button className="btn block" onClick={() => setOpen(false)}>Close</button></> : <>
             <p className="muted">Found a bug, missing a feature, or just loving it? Tell us.</p>
             <textarea rows={5} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="What's on your mind?" />
             {state && <div className="error-text">{state}</div>}
@@ -121,10 +122,10 @@ function InviteBox({ u }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="invite-box">
-      <b>🎁 Invite friends, get free AI lessons</b>
+      <b className="row"><Icon name="gift" size={17} /> Invite friends, get free AI lessons</b>
       <p className="muted small" style={{ margin: "4px 0 8px" }}>When a friend joins with your link, you both get {u.referral_bonus} bonus AI lessons. {u.referrals > 0 && <>You've invited <b>{u.referrals}</b> so far.</>}</p>
       <div className="row"><input readOnly value={link} onFocus={(e) => e.target.select()} />
-        <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Copied ✓" : "Copy"}</button></div>
+        <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? <><Icon name="check" size={14} /> Copied</> : <><Icon name="link" size={14} /> Copy</>}</button></div>
     </div>
   );
 }
@@ -145,13 +146,13 @@ function AccountModal({ session, onClose, onChanged }) {
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal card">
-        <div className="row between"><h2 style={{ margin: 0 }}>Your account</h2><button className="icon-btn" onClick={onClose} title="Close">✕</button></div>
+        <div className="row between"><h2 style={{ margin: 0 }}>Your account</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
         <p className="muted small">{u.email}</p>
         <UsageMeter usage={u.usage} />
         <div className="row wrap" style={{ marginBottom: 8 }}>
-          {!u.is_admin && <a className="btn sm" href={href("/plans")} onClick={onClose}>⭐ Change plan</a>}
-          {u.billing?.portal && <a className="btn sm ghost" href={u.billing.portal} target="_blank" rel="noreferrer">Manage billing ↗</a>}
-          {installPrompt.available() && <button className="btn sm ghost" onClick={() => installPrompt.show()}>📲 Install app</button>}
+          {!u.is_admin && <a className="btn sm" href={href("/plans")} onClick={onClose}><Icon name="crown" size={15} /> Change plan</a>}
+          {u.billing?.portal && <a className="btn sm ghost" href={u.billing.portal} target="_blank" rel="noreferrer">Manage billing <Icon name="arrow-up-right" size={14} /></a>}
+          {installPrompt.available() && <button className="btn sm ghost" onClick={() => installPrompt.show()}><Icon name="download" size={15} /> Install app</button>}
         </div>
         {!u.is_admin && <InviteBox u={u} />}
         <div className="tabs" style={{ margin: "10px 0 6px" }}>
@@ -167,14 +168,14 @@ function AccountModal({ session, onClose, onChanged }) {
           <input type="range" min="3" max="10" value={qlen} onChange={(e) => setQlen(+e.target.value)} />
           <div className="row between" style={{ marginTop: 18 }}>
             <button className="btn ghost" onClick={signOut}>Log out</button>
-            <button className="btn primary" onClick={() => run(() => api.updateMe({ name, level, quiz_length: qlen }), "Saved ✓")}>Save</button>
+            <button className="btn primary" onClick={() => run(() => api.updateMe({ name, level, quiz_length: qlen }), "Saved")}>Save</button>
           </div>
         </>)}
         {tab === "password" && (<>
           <label>Current password</label><input type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" />
           <label>New password</label><input type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} placeholder="At least 8 characters" autoComplete="new-password" />
           <button className="btn primary block" disabled={!pw.current || !pw.next}
-            onClick={() => run(() => api.updateMe({ current_password: pw.current, new_password: pw.next }), "Password changed ✓")}>Change password</button>
+            onClick={() => run(() => api.updateMe({ current_password: pw.current, new_password: pw.next }), "Password changed")}>Change password</button>
         </>)}
         {tab === "danger" && (<>
           <p className="muted">This permanently deletes your account, all your modules, uploaded material and progress. It can't be undone.</p>

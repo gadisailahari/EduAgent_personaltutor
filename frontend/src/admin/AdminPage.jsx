@@ -1,6 +1,7 @@
 // Admin only: everyone's usage this month, and plan changes.
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 export default function AdminPage() {
   const [data, setData] = useState(null);
@@ -24,7 +25,7 @@ export default function AdminPage() {
       </div>
       <div className="admin-two">
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>📈 Funnel (students)</h3>
+          <h3 className="row" style={{ marginTop: 0 }}><Icon name="trending-up" size={18} /> Funnel (students)</h3>
           {[["Signed up", "signed_up"], ["Confirmed email", "verified"], ["Made a module", "made_module"], ["Took a lesson", "took_lesson"],
             ["Took a quiz", "took_quiz"], ["Asked to upgrade", "asked_upgrade"], ["Paying", "paying"]].map(([label, k]) => {
             const n = data.funnel[k], top = data.funnel.signed_up || 1;
@@ -33,27 +34,27 @@ export default function AdminPage() {
           <p className="muted small">{data.funnel.referred} joined through a friend's link.</p>
         </div>
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>🔌 Setup</h3>
+          <h3 className="row" style={{ marginTop: 0 }}><Icon name="plug" size={18} /> Setup</h3>
           {[["Emails (Resend)", data.keys.email, "RESEND_API_KEY"], ["Online payments (Lemon Squeezy)", data.keys.payments, "LEMONSQUEEZY_*"],
             ["Error alerts (Sentry)", data.keys.sentry, "SENTRY_DSN"], ["Analytics (Plausible)", data.keys.analytics, "PLAUSIBLE_DOMAIN"],
             ["Own domain", !!data.keys.public_url, "PUBLIC_URL"]].map(([label, on, v]) =>
-            <div key={label} className="setup-row"><span>{on ? "✅" : "⚪"} {label}</span><code className="small">{on ? "on" : v}</code></div>)}
+            <div key={label} className="setup-row"><span className="row"><Icon name={on ? "circle-check" : "circle"} size={16} className={on ? "ok-text" : "muted"} /> {label}</span><code className="small">{on ? "on" : v}</code></div>)}
         </div>
       </div>
       {data.feedback.some((f) => !f.done) && (
         <div className="card" style={{ marginTop: 16 }}>
-          <h3 style={{ marginTop: 0 }}>💬 Feedback</h3>
+          <h3 className="row" style={{ marginTop: 0 }}><Icon name="message-square" size={18} /> Feedback</h3>
           {data.feedback.filter((f) => !f.done).map((f) => (
             <div key={f.id} className="req-row">
               <div><b>{f.name || "?"}</b> <span className="muted small">{f.email} · {(f.created_at || "").slice(0, 16).replace("T", " ")}</span><br />{f.message}</div>
-              <button className="btn ghost sm" onClick={async () => { await api.adminFeedback(f.id, true); load(); }}>✓ Done</button>
+              <button className="btn ghost sm" onClick={async () => { await api.adminFeedback(f.id, true); load(); }}><Icon name="check" size={14} /> Done</button>
             </div>
           ))}
         </div>
       )}
       {data.requests.length > 0 && (
         <div className="card" style={{ marginTop: 16, borderColor: "var(--yellow)" }}>
-          <h3 style={{ marginTop: 0 }}>⏳ Plan requests ({data.requests.length})</h3>
+          <h3 className="row" style={{ marginTop: 0 }}><Icon name="hourglass" size={18} /> Plan requests ({data.requests.length})</h3>
           <p className="muted small" style={{ marginTop: -6 }}>Check the payment arrived, then activate. The student's plan changes immediately.</p>
           {data.requests.map((r) => (
             <div key={r.id} className="req-row">
@@ -64,7 +65,7 @@ export default function AdminPage() {
                 <span className="small muted"> · {(r.created_at || "").slice(0, 16).replace("T", " ")}</span>
               </div>
               <div className="row">
-                <button className="btn primary sm" onClick={async () => { await api.adminRequest(r.id, "activate"); load(); }}>✓ Activate</button>
+                <button className="btn primary sm" onClick={async () => { await api.adminRequest(r.id, "activate"); load(); }}><Icon name="check" size={14} /> Activate</button>
                 <button className="btn ghost sm" onClick={async () => { await api.adminRequest(r.id, "dismiss"); load(); }}>Dismiss</button>
               </div>
             </div>
@@ -90,7 +91,7 @@ export default function AdminPage() {
                     e.preventDefault(); const r = await api.adminResetLink(u.user_id);
                     try { await navigator.clipboard.writeText(r.link); alert(`Reset link copied (works for ${r.expires_hours} hours). Send it to ${u.email}.`); }
                     catch { prompt("Send this reset link to the student:", r.link); }
-                  }}>🔑 reset link</a></>}</td>
+                  }}><Icon name="key-round" size={13} /> reset link</a></>}</td>
                 </tr>
               );
             })}

@@ -7,6 +7,7 @@ import { LegalLinks } from "./Legal.jsx";
 import LessonPlayer from "../components/LessonPlayer.jsx";
 import { ChalkShapes, Carousel3D } from "../components/Chalk3D.jsx";
 import { href } from "../router.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -28,12 +29,14 @@ const SUBJECTS = ["Calculus", "Biology", "Python", "Organic chemistry", "Nursing
   "Statistics", "Spanish", "Machine learning", "Anatomy", "Accounting", "Agentic AI", "Psychology", "Data structures"];
 
 const TEACHERS = [
-  { e: "🌱", n: "Ms. Mia", s: "Friendly & simple", q: "Let's take it one tiny step at a time. You've got this!", plan: "Plus" },
-  { e: "📐", n: "Professor Ada", s: "Structured & rigorous", q: "Definition first. Then the theorem. Then the proof.", plan: "Pro" },
-  { e: "🏛️", n: "Socrates", s: "Asks you questions", q: "What do you think happens if we double it? Why?", plan: "Pro" },
-  { e: "⚡", n: "Coach Max", s: "Practice-heavy", q: "Enough theory. Five quick problems. Go!", plan: "Pro" },
-  { e: "🎯", n: "Dr. Kai", s: "Exam-focused", q: "This comes up on exams every year. Here's the trick.", plan: "Pro" },
+  { id: "mia", n: "Ms. Mia", s: "Friendly & simple", q: "Let's take it one tiny step at a time. You've got this!", plan: "Plus" },
+  { id: "ada", n: "Professor Ada", s: "Structured & rigorous", q: "Definition first. Then the theorem. Then the proof.", plan: "Pro" },
+  { id: "socrates", n: "Socrates", s: "Asks you questions", q: "What do you think happens if we double it? Why?", plan: "Pro" },
+  { id: "max", n: "Coach Max", s: "Practice-heavy", q: "Enough theory. Five quick problems. Go!", plan: "Pro" },
+  { id: "kai", n: "Dr. Kai", s: "Exam-focused", q: "This comes up on exams every year. Here's the trick.", plan: "Pro" },
 ];
+
+const FILES = [["file-text", "PDF"], ["file", "Word"], ["image", "Photos"], ["video", "YouTube"], ["link", "Google Docs"], ["clipboard-paste", "Pasted text"]];
 
 const FALLBACK_PLANS = [
   { id: "free", name: "Free", price: "$0", price_yearly: "$0", blurb: "Learn from your own documents", lessons: 0, ai: false,
@@ -137,9 +140,9 @@ function Tilt({ children }) {
 
 // ---------------------------------------------------------------- "How it works" auto-player
 const STEPS = [
-  { t: "Add your material", d: "Drop in PDFs, photos of notes, a YouTube lecture, or just type a topic.", icon: "📥" },
-  { t: "Watch it get taught", d: "Your teacher plans the topic, then teaches it on the blackboard, out loud, one chalk stroke at a time.", icon: "🧑‍🏫" },
-  { t: "Ask until it clicks", d: "Interrupt with a question, then take a quiz made from your notes to lock it in.", icon: "✅" },
+  { t: "Add your material", d: "Drop in PDFs, photos of notes, a YouTube lecture, or just type a topic.", icon: "upload" },
+  { t: "Watch it get taught", d: "Your teacher plans the topic, then teaches it on the blackboard, out loud, one chalk stroke at a time.", icon: "presentation" },
+  { t: "Ask until it clicks", d: "Interrupt with a question, then take a quiz made from your notes to lock it in.", icon: "circle-check" },
 ];
 const STEP_MS = 7000;
 
@@ -172,14 +175,14 @@ function HowItWorks() {
             <span className="how-bar"><span style={{ transform: `scaleX(${k === i ? p : k < i ? 1 : 0})` }} /></span>
           </button>
         ))}
-        <button className="how-play" onClick={() => setPlaying((v) => !v)} aria-label={playing ? "Pause" : "Play"}>{playing ? "❚❚ Pause" : "▶ Play"}</button>
+        <button className="how-play" onClick={() => setPlaying((v) => !v)} aria-label={playing ? "Pause" : "Play"}>{playing ? <><Icon name="pause" size={14} /> Pause</> : <><Icon name="play" size={14} /> Play</>}</button>
       </div>
       <div className="how-stage" aria-live="polite">
         {visible && <div key={i} className={`how-scene scene-${i}`}>
           {i === 0 && <SceneUpload />}
           {i === 1 && <SceneBoard />}
           {i === 2 && <SceneQuiz />}
-          <div className="how-caption"><span>{STEPS[i].icon}</span>{STEPS[i].t}</div>
+          <div className="how-caption"><Icon name={STEPS[i].icon} size={18} />{STEPS[i].t}</div>
         </div>}
       </div>
     </div>
@@ -189,10 +192,10 @@ function HowItWorks() {
 function SceneUpload() {
   return (
     <div className="sc-upload">
-      {[["📄", "Lecture-4.pdf"], ["🖼️", "notes-photo.jpg"], ["▶️", "YouTube lecture"], ["📝", "Homework.docx"]].map(([e, n], k) => (
-        <div key={n} className="file-chip" style={{ "--d": `${k * 0.28}s`, "--y": `${(k - 1.5) * 58}px` }}><span>{e}</span>{n}</div>
+      {[["file-text", "Lecture-4.pdf"], ["image", "notes-photo.jpg"], ["video", "YouTube lecture"], ["file", "Homework.docx"]].map(([e, n], k) => (
+        <div key={n} className="file-chip" style={{ "--d": `${k * 0.28}s`, "--y": `${(k - 1.5) * 58}px` }}><Icon name={e} size={16} />{n}</div>
       ))}
-      <div className="folder"><span className="folder-ico">📚</span><b>Biology 101</b><small className="folder-count">4 files · indexed ✓</small></div>
+      <div className="folder"><span className="folder-ico"><Icon name="library" size={40} strokeWidth={1.6} /></span><b>Biology 101</b><small className="folder-count">4 files · indexed <Icon name="check" size={13} /></small></div>
     </div>
   );
 }
@@ -216,11 +219,11 @@ function SceneBoard() {
 function SceneQuiz() {
   return (
     <div className="sc-quiz">
-      <div className="bubble me">✋ Why does it stop speeding up?</div>
+      <div className="bubble me"><Icon name="hand" size={14} /> Why does it stop speeding up?</div>
       <div className="bubble teacher">Great question! Something else becomes the limit, like CO₂. Let me draw it…</div>
       <div className="quiz-card">
         <b>Quiz · Photosynthesis</b>
-        {["Glucose", "Oxygen", "Nitrogen"].map((o, k) => <div key={o} className={`qopt ${k === 0 ? "right" : ""}`}>{o}{k === 0 && <span className="tick">✓</span>}</div>)}
+        {["Glucose", "Oxygen", "Nitrogen"].map((o, k) => <div key={o} className={`qopt ${k === 0 ? "right" : ""}`}>{o}{k === 0 && <span className="tick"><Icon name="check" size={15} /></span>}</div>)}
         <div className="score"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" className="ring-bg" /><circle cx="18" cy="18" r="15" className="ring" /></svg><span>4/5</span></div>
       </div>
     </div>
@@ -255,7 +258,7 @@ export default function Landing({ session }) {
     <div className="lp">
       <div className="scroll-bar" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
       <nav className={`lp-nav ${scrolled ? "scrolled" : ""}`}>
-        <a className="logo" href={href("/")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
+        <Logo href={href("/")} />
         <div className={`lp-links ${menu ? "open" : ""}`} id="lp-menu">
           {[["#how", "How it works"], ["#features", "Features"], ["#teachers", "Teachers"], ["#pricing", "Pricing"], ["#faq", "FAQ"]].map(([h, t]) =>
             <a key={h} href={h} onClick={() => setMenu(false)}>{t}</a>)}
@@ -263,7 +266,7 @@ export default function Landing({ session }) {
         <div className="row">
           {!user && <a className="btn ghost sm hide-sm" href={href("/login")}>Log in</a>}
           <a className="btn primary sm" href={ctaHref}>{user ? "My modules" : "Get started"}</a>
-          <button className="menu-btn" aria-label="Menu" aria-controls="lp-menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>☰</button>
+          <button className="menu-btn" aria-label="Menu" aria-controls="lp-menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><Icon name={menu ? "x" : "menu"} size={18} /></button>
         </div>
       </nav>
 
@@ -285,19 +288,19 @@ export default function Landing({ session }) {
           <p className="lead" data-reveal style={{ "--delay": ".16s" }}>EduAgent explains your material on a blackboard, out loud, drawing as it goes.
             Stuck? Raise your hand mid-lesson and ask.</p>
           <div className="row wrap" data-reveal style={{ "--delay": ".24s" }}>
-            <a className="btn primary lg shine" href={ctaHref}>{cta} →</a>
+            <a className="btn primary lg shine" href={ctaHref}>{cta} <Icon name="arrow-right" size={18} /></a>
             <a className="btn ghost lg" href="#how">See how it works</a>
           </div>
           <div className="trust" data-reveal style={{ "--delay": ".32s" }}>
-            <span>✓ Free plan, no card</span><span>✓ Any subject</span><span>✓ Works on your phone</span>
+            <span><Icon name="check" size={15} /> Free plan, no card</span><span><Icon name="check" size={15} /> Any subject</span><span><Icon name="check" size={15} /> Works on your phone</span>
           </div>
         </div>
         <div className="hero-demo" data-reveal style={{ "--delay": ".2s" }}>
           <Tilt>
             <div className="demo-chrome"><span className="live-dot" />Live lesson · Ms. Mia<span className="chrome-dots"><i /><i /><i /></span></div>
-            <LessonPlayer demo lesson={DEMO} teacher={{ emoji: "🌱", name: "Ms. Mia" }} />
+            <LessonPlayer demo lesson={DEMO} teacher={{ id: "mia", name: "Ms. Mia" }} />
           </Tilt>
-          <div className="float-chip c1">✋ “Why does it level off?”</div>
+          <div className="float-chip c1"><Icon name="hand" size={15} /> “Why does it level off?”</div>
 
         </div>
       </header>
@@ -305,7 +308,7 @@ export default function Landing({ session }) {
       {/* ---------------- subjects marquee */}
       <section className="marquee" aria-label="Subjects">
         <div className="marquee-track">
-          {[...SUBJECTS, ...SUBJECTS].map((s, k) => <span key={k} aria-hidden={k >= SUBJECTS.length}>{s}<i>✦</i></span>)}
+          {[...SUBJECTS, ...SUBJECTS].map((s, k) => <span key={k} aria-hidden={k >= SUBJECTS.length}>{s}<i><Icon name="sparkles" size={13} /></i></span>)}
         </div>
       </section>
 
@@ -335,12 +338,12 @@ export default function Landing({ session }) {
                 <path d="M40 20 Q 150 210 260 20" className="curve" /><circle cx="150" cy="65" r="4" className="pt" /></svg>
               <span className="vb-tag t1">roots: x = 1, 3</span><span className="vb-tag t2">vertex (2, −1)</span>
             </div>
-            <h3>🧑‍🏫 Blackboard lessons</h3>
+            <span className="ftile"><Icon name="presentation" size={20} /></span><h3>Blackboard lessons</h3>
             <p>Your teacher builds the whole lesson and draws it step by step: equations, diagrams, graphs, code and tables.</p>
           </article>
           <article className="bcard" onMouseMove={spotlight} data-reveal style={{ "--delay": ".08s" }}>
             <div className="bviz viz-voice"><span className="wave">{Array.from({ length: 18 }, (_, k) => <i key={k} style={{ "--k": k }} />)}</span></div>
-            <h3>🔊 Teaches out loud</h3>
+            <span className="ftile"><Icon name="volume-2" size={20} /></span><h3>Teaches out loud</h3>
             <p>Every step is spoken, with subtitles. Pause, rewind, change speed, or mute.</p>
           </article>
           <article className="bcard" onMouseMove={spotlight} data-reveal>
@@ -348,29 +351,29 @@ export default function Landing({ session }) {
               <div className="cb me">Can you give another example?</div>
               <div className="cb them">Sure! Imagine a car speeding up…</div>
             </div>
-            <h3>✋ Interrupt any time</h3>
+            <span className="ftile"><Icon name="hand" size={20} /></span><h3>Interrupt any time</h3>
             <p>Ask mid-lesson and the board adds the answer on the spot.</p>
           </article>
           <article className="bcard span2" onMouseMove={spotlight} data-reveal style={{ "--delay": ".08s" }}>
             <div className="bviz viz-files">
-              <div className="files-row r1">{["📄 PDF", "📝 Word", "🖼️ Photos", "▶️ YouTube", "🔗 Google Docs", "✍️ Pasted text"].map((f) => <span key={f}>{f}</span>)}</div>
-              <div className="files-row r2">{["✍️ Pasted text", "🔗 Google Docs", "▶️ YouTube", "🖼️ Photos", "📝 Word", "📄 PDF"].map((f) => <span key={f}>{f}</span>)}</div>
+              <div className="files-row r1">{FILES.map(([i, f]) => <span key={f}><Icon name={i} size={15} /> {f}</span>)}</div>
+              <div className="files-row r2">{[...FILES].reverse().map(([i, f]) => <span key={f}><Icon name={i} size={15} /> {f}</span>)}</div>
             </div>
-            <h3>📚 Learns from your material</h3>
+            <span className="ftile"><Icon name="library" size={20} /></span><h3>Learns from your material</h3>
             <p>Lectures, slides, handwritten notes, homework, YouTube lectures, Google Docs. It teaches what <i>your</i> course covers.</p>
           </article>
           <article className="bcard" onMouseMove={spotlight} data-reveal>
             <div className="bviz viz-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" className="ring-bg" /><circle cx="60" cy="60" r="48" className="ring" /></svg><b>80%</b></div>
-            <h3>📝 Quizzes that track progress</h3>
+            <span className="ftile"><Icon name="clipboard-check" size={20} /></span><h3>Quizzes that track progress</h3>
             <p>Pass a topic and it's ticked off; miss one and it's flagged for review.</p>
           </article>
           <article className="bcard span2" onMouseMove={spotlight} data-reveal style={{ "--delay": ".08s" }}>
             <div className="bviz viz-map">
               {["Basics", "Agents", "Tools", "Memory", "Multi-agent"].map((t, k) => (
-                <span key={t} className="node" style={{ "--k": k }}><i>{k < 3 ? "✓" : k === 3 ? "→" : ""}</i>{t}</span>
+                <span key={t} className="node" style={{ "--k": k }}><i>{k < 3 ? <Icon name="check" size={15} /> : k === 3 ? <Icon name="arrow-right" size={15} /> : ""}</i>{t}</span>
               ))}
             </div>
-            <h3>🗺️ A roadmap for every module</h3>
+            <span className="ftile"><Icon name="map" size={20} /></span><h3>A roadmap for every module</h3>
             <p>Topics in the right order, with what to study next. Drafted from your notes, or write your own.</p>
           </article>
         </div>
@@ -384,7 +387,7 @@ export default function Landing({ session }) {
           <Carousel3D items={TEACHERS} label={(t) => `${t.n}: ${t.s}`} render={(t, front) => (
             <div className={`t3d ${front ? "front" : ""}`}>
               <span className="t-plan">{t.plan}</span>
-              <span className="t-emoji">{t.e}</span>
+              <TeacherAvatar id={t.id} size="xl" className="t-emoji" />
               <b>{t.n}</b><span className="muted small">{t.s}</span>
               <p className="t-quote">“{t.q}”</p>
             </div>
@@ -394,8 +397,8 @@ export default function Landing({ session }) {
           {TEACHERS.map((t, k) => (
             <div key={t.n} className="flip" tabIndex={0} role="group" aria-label={`${t.n}, ${t.s}, ${t.plan} plan: "${t.q}"`} data-reveal style={{ "--delay": `${k * 0.07}s` }}>
               <div className="flip-in">
-                <div className="face front"><span className="t-emoji">{t.e}</span><b>{t.n}</b><span className="muted">{t.s}</span><span className="t-plan">{t.plan}</span></div>
-                <div className="face back"><span className="t-emoji sm">{t.e}</span><p>“{t.q}”</p><small>{t.n}</small></div>
+                <div className="face front"><TeacherAvatar id={t.id} size="xl" className="t-emoji" /><b>{t.n}</b><span className="muted">{t.s}</span><span className="t-plan">{t.plan}</span></div>
+                <div className="face back"><TeacherAvatar id={t.id} size="md" className="t-emoji" /><p>“{t.q}”</p><small>{t.n}</small></div>
               </div>
             </div>
           ))}
@@ -444,13 +447,13 @@ export default function Landing({ session }) {
         <div className="final-board">
           <h2>Stop rereading.<br /><span className="chalk-line">Start understanding.</span></h2>
           <p className="muted">Free to start. Bring your notes; we'll bring the chalk.</p>
-          <a className="btn primary lg shine" href={ctaHref}>{cta} →</a>
+          <a className="btn primary lg shine" href={ctaHref}>{cta} <Icon name="arrow-right" size={18} /></a>
           <div className="chalk-tray" aria-hidden="true"><i /><i /><i /></div>
         </div>
       </section>
 
       <footer className="lp-foot">
-        <div><a className="logo" href={href("/")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
+        <div><Logo href={href("/")} />
           <p className="muted small">Your notes, taught on a blackboard. Powered by Claude.</p></div>
         <LegalLinks site={session?.site} />
       </footer>

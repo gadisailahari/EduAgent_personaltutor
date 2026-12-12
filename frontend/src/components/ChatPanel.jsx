@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Rich from "./Rich.jsx";
 import QuizRunner from "./QuizRunner.jsx";
 import { api } from "../api.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 const store = {}; // keeps each module's chat while the app is open
 
@@ -26,7 +27,7 @@ export default function ChatPanel({ module, onChanged }) {
       setMsgs((m) => [...m, { role: "assistant", content: r.response }]);
       if (r.quiz) setQuiz(r.quiz);
     } catch (e) {
-      setMsgs((m) => [...m, { role: "assistant", content: `⚠️ ${e.message}`, error: true }]);
+      setMsgs((m) => [...m, { role: "assistant", content: e.message, error: true }]);
     } finally { setBusy(false); }
   }
 
@@ -36,7 +37,7 @@ export default function ChatPanel({ module, onChanged }) {
       <div className="chat-log">
         {msgs.length === 0 && (
           <div className="chat-empty">
-            <span className="avatar xl">{t.emoji}</span>
+            <TeacherAvatar id={t.id} size="xl" />
             <p>Ask <b>{t.name}</b> anything about <b>{module.name}</b>: explain a concept, solve a problem step by step,
               check your progress, or say "quiz me".</p>
             <div className="chips">
@@ -47,11 +48,11 @@ export default function ChatPanel({ module, onChanged }) {
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`msg ${m.role} ${m.error ? "error" : ""}`}>
-            {m.role === "assistant" && <span className="avatar">{t.emoji}</span>}
+            {m.role === "assistant" && <TeacherAvatar id={t.id} />}
             <div className="bubble"><Rich text={m.content} /></div>
           </div>
         ))}
-        {busy && <div className="msg assistant"><span className="avatar">{t.emoji}</span><div className="bubble typing"><i /><i /><i /></div></div>}
+        {busy && <div className="msg assistant"><TeacherAvatar id={t.id} /><div className="bubble typing"><i /><i /><i /></div></div>}
         {quiz && <QuizRunner moduleId={module.id} quiz={quiz}
           onDone={(r, close) => { if (r) onChanged?.(r.module); if (close) setQuiz(null); }} />}
         <div ref={endRef} />

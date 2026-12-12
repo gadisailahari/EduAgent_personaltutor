@@ -241,8 +241,8 @@
 .lp .back { background: var(--board); border: 6px solid var(--wood); transform: rotateY(180deg); font-family: var(--chalkfont); }
 .lp .back p { font-size: 1.12rem; line-height: 1.35; margin: 0; color: var(--chalk); }
 .lp .back small { color: var(--yellow); font-family: var(--font); }
-.lp .t-emoji { font-size: 3rem; transition: transform .4s; } .lp .t-emoji.sm { font-size: 1.6rem; }
-.lp .flip:hover .t-emoji { transform: scale(1.1) rotate(-6deg); }
+.lp .t-emoji { transition: transform .4s; }
+.lp .flip:hover .t-emoji { transform: scale(1.08); }
 .lp .front b { font-family: var(--display); font-size: 1.08rem; }
 .lp .t-plan { margin-top: 6px; font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(246,226,122,.1); color: var(--yellow); }
 .lp .flip:focus-visible .front { outline: 2px solid var(--yellow); outline-offset: 3px; }/* pricing */
@@ -360,7 +360,7 @@
   box-shadow: 0 30px 50px -25px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05); }
 .lp .t3d.front { border: 6px solid var(--wood); background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.06), transparent 60%), var(--board);
   box-shadow: 0 40px 70px -25px rgba(0,0,0,.85), 0 0 50px -10px rgba(246,226,122,.25); }
-.lp .t3d .t-emoji { font-size: 3.4rem; transition: transform .6s cubic-bezier(.3,1.6,.5,1); }
+.lp .t3d .t-emoji { transition: transform .6s cubic-bezier(.3,1.6,.5,1); }
 .lp .t3d.front .t-emoji { transform: translateZ(40px) scale(1.12); }
 .lp .t3d b { font-family: var(--display); font-size: 1.15rem; }
 .lp .t3d .t-plan { position: absolute; top: 12px; right: 12px; margin: 0; }
@@ -384,3 +384,18 @@
 @media (prefers-reduced-motion: reduce) {
   .lp .c3d-ring { transition: none; }
 }
+
+/* feature tiles: icon in a tinted rounded square (21st.dev bento pattern) */
+.lp .ftile { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-top: 16px; border-radius: 12px; color: var(--yellow);
+  background: rgba(246,226,122,.1); border: 1px solid rgba(246,226,122,.28); }
+.lp .ftile + h3 { margin-top: 10px; }
+.lp .file-chip .ico, .lp .files-row .ico { color: inherit; }
+.lp .files-row span { display: inline-flex; align-items: center; gap: 7px; }
+.lp .marquee-track i { display: inline-flex; color: var(--yellow); }
+.lp .trust span { display: inline-flex; align-items: center; gap: 6px; } .lp .trust .ico { color: var(--mint); }
+.lp .how-caption .ico { color: var(--yellow); }
+.lp .bubble .ico { vertical-align: -0.15em; }
+.lp .node i .ico { vertical-align: 0; }
+.lp .menu-btn .ico { vertical-align: 0; }
+.lp .c3d-controls > button { display: inline-grid; place-items: center; }
+.lp .t3d .t-avatar { margin-bottom: 4px; }

@@ -188,7 +188,7 @@ def _module_or_404(module_id: str, user_id: str) -> dict:
 
 def _teacher(tid):
     t = TEACHERS.get(tid) or TEACHERS[DEFAULT_TEACHER]
-    return {"id": tid if tid in TEACHERS else DEFAULT_TEACHER, "name": t["name"], "emoji": t["emoji"],
+    return {"id": tid if tid in TEACHERS else DEFAULT_TEACHER, "name": t["name"],
             "tagline": t["tagline"]}
 
 

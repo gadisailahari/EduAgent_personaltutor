@@ -1,6 +1,7 @@
 // Small hand-rolled 3D for the landing page (no 3D library): chalk wireframe shapes on a canvas,
 // and a CSS 3D carousel. Both pause off-screen and stay still for people who prefer reduced motion.
 import { useEffect, useRef, useState } from "react";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -154,10 +155,10 @@ export function Carousel3D({ items, render, label }) {
         </div>
       </div>
       <div className="c3d-controls">
-        <button aria-label="Previous teacher" onClick={() => go(-1)}>←</button>
+        <button aria-label="Previous teacher" onClick={() => go(-1)}><Icon name="arrow-left" size={18} /></button>
         <div className="c3d-dots">{items.map((_, i) => <button key={i} aria-label={`Show teacher ${i + 1}`} className={i === front ? "on" : ""}
           onClick={() => { const rel = ((i * step + angle) % 360 + 540) % 360 - 180; setAngle((a) => a - rel); }} />)}</div>
-        <button aria-label="Next teacher" onClick={() => go(1)}>→</button>
+        <button aria-label="Next teacher" onClick={() => go(1)}><Icon name="arrow-right" size={18} /></button>
       </div>
       <p className="sr-only" aria-live="polite">{label?.(items[front])}</p>
     </div>

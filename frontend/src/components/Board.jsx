@@ -3,8 +3,9 @@ import { useEffect, useRef } from "react";
 import Rich, { mathHtml } from "./Rich.jsx";
 import Graph from "./Graph.jsx";
 import Mermaid from "./Mermaid.jsx";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
-const CALLOUT_ICON = { tip: "💡", warning: "⚠️", example: "✏️", key: "🎯" };
+const CALLOUT_ICON = { tip: "lightbulb", warning: "alert", example: "pencil", key: "target" };
 
 export function BoardElement({ el }) {
   switch (el.type) {
@@ -26,7 +27,7 @@ export function BoardElement({ el }) {
     );
     case "callout": return (
       <div className={`b-callout ${el.variant || "tip"}`}>
-        <span className="icon">{CALLOUT_ICON[el.variant] || "💡"}</span><Rich text={el.text} />
+        <span className="icon"><Icon name={CALLOUT_ICON[el.variant] || "lightbulb"} size={20} /></span><Rich text={el.text} />
       </div>
     );
     default: return null;
@@ -57,7 +58,7 @@ export default function Board({ steps, current, upto = current, revealed, onJump
           <section key={si} ref={isCur ? currentRef : null}
             className={`b-step ${isCur ? "current" : "past"} ${step.asked ? "asked" : ""}`}>
             <button className="b-step-label" onClick={() => onJump?.(si)} title="Replay this step">
-              {step.asked && step.question ? `❓ ${step.question}` : step.asked ? step.title : `${si + 1}. ${step.title}`}
+              {step.asked && step.question ? <><Icon name="help" size={16} /> {step.question}</> : step.asked ? step.title : `${si + 1}. ${step.title}`}
             </button>
             {els.map((el, ei) => <div key={ei} className="b-el draw-in"><BoardElement el={el} /></div>)}
           </section>

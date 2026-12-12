@@ -1,3 +1,4 @@
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 // Shows how much of this month's AI allowance is used.
 export function fmtDate(iso) {
   try { return new Date(iso + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch { return iso; }
@@ -8,8 +9,8 @@ export default function UsageMeter({ usage, compact = false }) {
   if (usage.ai === false) return (
     <div className={`usage ${compact ? "compact" : ""}`}>
       <div className="usage-top">
-        <span><b>Free plan</b> · {usage.trial_left > 0 ? <>✨ <b>{usage.trial_left}</b> free AI lesson{usage.trial_left === 1 ? "" : "s"} with Mia left, then </> : ""}lessons and quizzes from your own documents</span>
-        <a href="#/plans">⭐ Get AI teachers</a>
+        <span><b>Free plan</b> · {usage.trial_left > 0 ? <><Icon name="sparkles" size={14} /> <b>{usage.trial_left}</b> free AI lesson{usage.trial_left === 1 ? "" : "s"} with Mia left, then </> : ""}lessons and quizzes from your own documents</span>
+        <a href="#/plans"><Icon name="crown" size={14} /> Get AI teachers</a>
       </div>
     </div>
   );

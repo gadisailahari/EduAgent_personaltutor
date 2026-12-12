@@ -5,6 +5,7 @@ import { navigate, href } from "../router.js";
 import { PlanQuestions, PlanBuilder, DEFAULT_ANSWERS } from "../components/StudyPlan.jsx";
 import NotesPanel from "../components/NotesPanel.jsx";
 import UsageMeter from "../components/UsageMeter.jsx";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 export default function Dashboard({ session, teachers }) {
   const [mods, setMods] = useState(null);
@@ -16,18 +17,18 @@ export default function Dashboard({ session, teachers }) {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Hi {name} 👋</h1><p className="muted">What are we learning today?</p></div>
+        <div><h1>Hi {name}</h1><p className="muted">What are we learning today?</p></div>
         <button className="btn primary" onClick={() => setWizard(true)}>＋ New module</button>
       </div>
       <UsageMeter usage={session.user.usage} compact />
-      {session.user.pending_request && <div className="pending-banner"><span>⏳ Your <b>{session.user.pending_request.plan}</b> request is waiting for the admin to confirm payment.</span><a className="btn ghost sm" href="#/plans">View</a></div>}
+      {session.user.pending_request && <div className="pending-banner"><span><Icon name="hourglass" size={15} /> Your <b>{session.user.pending_request.plan}</b> request is waiting for the admin to confirm payment.</span><a className="btn ghost sm" href="#/plans">View</a></div>}
       {error && <div className="status bad">{error}</div>}
       {!mods && !error && <div className="status"><span className="spinner" /> Loading your modules…</div>}
       {mods && (
         <div className="mod-grid">
           {mods.map((m) => (
             <a key={m.id} className="card mod-card" href={href(`/m/${m.id}`)}>
-              <div className="row between"><span className="avatar">{m.teacher.emoji}</span><Ring pct={m.completion} /></div>
+              <div className="row between"><TeacherAvatar id={m.teacher.id} /><Ring pct={m.completion} /></div>
               <h3>{m.name}</h3>
               <p className="muted clamp">{m.description || `with ${m.teacher.name}`}</p>
               <div className="mod-meta"><span>{m.topics} topics</span><span>{m.notes} notes</span></div>
@@ -95,14 +96,14 @@ function NewModuleWizard({ teachers, aiReady, onClose }) {
           <p className="muted small">I'll use these to pick your teacher, how deep each lesson goes, and a day-by-day schedule.</p>
           {err && <div className="error-text">{err}</div>}
           <div className="row between"><button className="btn ghost" onClick={onClose}>Cancel</button>
-            <button className="btn primary" disabled={!name.trim() || !!busy} onClick={create}>{busy || "Next →"}</button></div>
+            <button className="btn primary" disabled={!name.trim() || !!busy} onClick={create}>{busy || <>Next <Icon name="arrow-right" size={16} /></>}</button></div>
         </>)}
         {step === 2 && mod && (<>
           <h2>Add your material <span className="muted small">(optional)</span></h2>
           <p className="muted">Lectures, slides, textbook chapters, photos of notes, homework, a YouTube lecture. Add as much as you like; you can add more later.</p>
           <NotesPanel compact module={mod} onChanged={setMod} />
           <div className="row between"><span />
-            <button className="btn primary" onClick={() => { setStep(3); if (aiReady && !topics) draft(); }}>Next →</button></div>
+            <button className="btn primary" onClick={() => { setStep(3); if (aiReady && !topics) draft(); }}>Next <Icon name="arrow-right" size={16} /></button></div>
         </>)}
         {step === 3 && mod && (<>
           <h2>Your roadmap</h2>
@@ -112,14 +113,14 @@ function NewModuleWizard({ teachers, aiReady, onClose }) {
           {busy && <div className="status"><span className="spinner" /> {busy}</div>}
           {err && <div className="error-text">{err}</div>}
           <div className="row between">
-            <button className="btn ghost" disabled={!aiReady || !!busy} onClick={draft}>✨ {topics ? "Redraft" : "Draft"} it for me</button>
-            <button className="btn primary" disabled={!!busy} onClick={finish}>Next: my plan →</button>
+            <button className="btn ghost" disabled={!aiReady || !!busy} onClick={draft}><Icon name="sparkles" size={15} /> {topics ? "Redraft" : "Draft"} it for me</button>
+            <button className="btn primary" disabled={!!busy} onClick={finish}>Next: my plan <Icon name="arrow-right" size={16} /></button>
           </div>
         </>)}
         {step === 4 && mod && (<>
-          <h2>🎯 Your study plan</h2>
+          <h2 className="row"><Icon name="route" size={22} /> Your study plan</h2>
           <p className="muted">Based on your answers. Change anything; it updates live.</p>
-          <PlanBuilder moduleId={mod.id} teachers={teachers} initial={answers} saveLabel="Start learning →"
+          <PlanBuilder moduleId={mod.id} teachers={teachers} initial={answers} saveLabel="Start learning"
             onSave={async (body) => { await api.savePlan(mod.id, body); navigate(`/m/${mod.id}`); }} />
         </>)}
       </div>

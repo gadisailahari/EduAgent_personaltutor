@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import AdminPage from "./AdminPage.jsx";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 export default function AdminApp() {
   const [session, setSession] = useState(null);
@@ -21,7 +22,7 @@ export default function AdminApp() {
   if (!session.user) return <AdminLogin onDone={load} />;
   if (!session.user.is_admin) return (
     <div className="gate admin-gate"><div className="card gate-card">
-      <div className="admin-mark">🔐 Admin console</div>
+      <div className="admin-mark"><Icon name="shield-check" size={14} /> Admin console</div>
       <h2>No admin access</h2>
       <p className="muted">You're signed in as {session.user.email}, which is a student account.</p>
       <div className="row center"><a className="btn primary" href="/#/app">Go to the student site</a><button className="btn ghost" onClick={logout}>Log out</button></div>
@@ -30,9 +31,9 @@ export default function AdminApp() {
   return (
     <div className="shell admin-shell">
       <header className="topbar">
-        <a className="logo" href="/admin"><span className="logo-mark">🖍️</span>Edu<b>Agent</b><span className="admin-tag">Admin</span></a>
+        <a className="logo" href="/admin"><span className="logo-mark"><Icon name="presentation" size={18} /></span>Edu<b>Agent</b><span className="admin-tag">Admin</span></a>
         <div className="row">
-          <a className="btn ghost sm" href="/#/app" target="_blank" rel="noreferrer">Student site ↗</a>
+          <a className="btn ghost sm" href="/#/app" target="_blank" rel="noreferrer">Student site <Icon name="arrow-up-right" size={14} /></a>
           <span className="muted small">{session.user.email}</span>
           <button className="btn ghost sm" onClick={logout}>Log out</button>
         </div>
@@ -58,7 +59,7 @@ function AdminLogin({ onDone }) {
   return (
     <div className="gate admin-gate">
       <form className="card gate-card" onSubmit={submit}>
-        <div className="admin-mark">🔐 Admin console</div>
+        <div className="admin-mark"><Icon name="shield-check" size={14} /> Admin console</div>
         <h2>EduAgent Admin</h2>
         <p className="muted small">For the site owner only. Students log in at the <a href="/">main site</a>.</p>
         <label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />

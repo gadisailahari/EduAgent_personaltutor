@@ -1,5 +1,6 @@
 // Terms, Privacy and Refunds. Company name and support email come from the COMPANY_NAME / SUPPORT_EMAIL settings.
 import { href } from "../router.js";
+import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
 
 const UPDATED = "December 9, 2026";
 
@@ -8,7 +9,7 @@ function Page({ title, children, site }) {
   return (
     <div className="shell">
       <header className="topbar">
-        <a className="logo" href={href("/")}><span className="logo-mark">🖍️</span>Edu<b>Agent</b></a>
+        <Logo href={href("/")} />
         <div className="row"><a className="btn ghost sm" href={href("/app")}>Open EduAgent</a></div>
       </header>
       <main className="page legal">
