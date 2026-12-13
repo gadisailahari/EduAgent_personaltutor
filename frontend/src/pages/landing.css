@@ -446,3 +446,8 @@
 .lp .guide-photo { aspect-ratio: 659 / 680; }
 .lp .guide-photo img { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
 @media (max-width: 560px) { .lp .guide { grid-template-columns: 1fr; } .lp .guide-photo { width: 220px; } }
+
+/* photo removed: single column, no bubble tail */
+.lp .guide { grid-template-columns: 1fr; max-width: 560px; }
+.lp .guide-bubble::before { display: none; }
+@media (max-width: 560px) { .lp .guide { grid-template-columns: 1fr; } }

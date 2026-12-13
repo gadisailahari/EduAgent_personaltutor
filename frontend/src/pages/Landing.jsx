@@ -134,9 +134,6 @@ function Guide({ ctaHref, user }) {
   const pick = (k) => { setGoal(k); try { localStorage.setItem("ea_suggested_teacher", GOALS.find((x) => x.k === k).t); } catch {} };
   return (
     <div className="guide" data-reveal style={{ "--delay": ".4s" }} aria-live="polite">
-      <figure className="guide-photo">
-        <img src="/teachers/lahari-hands.webp" alt="Lahari" width={659} height={680} />
-      </figure>
       <div className="guide-body">
         <div className="guide-bubble">
           {!g ? <><b>Hi! How can I help you?</b> Tap one and I'll suggest your teacher.</>
