@@ -427,8 +427,6 @@
 /* frameless cut-out guide (overrides) */
 .lp .guide { background: none; border: 0; padding: 0; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; }
 .lp .guide-photo { box-shadow: none; border-radius: 0; overflow: visible; aspect-ratio: 560 / 614; isolation: isolate; }
-.lp .guide-photo::before { content: ""; position: absolute; inset: 8% 4% 10%; z-index: -1; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(246,226,122,.30), rgba(246,226,122,0)); filter: blur(6px); }
 .lp .guide-photo img { object-fit: contain; -webkit-mask-image: linear-gradient(#000 78%, transparent);
   mask-image: linear-gradient(#000 78%, transparent); animation: guide-pop .7s cubic-bezier(.2,.8,.2,1.2) .5s both; transform-origin: 50% 100%; }
 @keyframes guide-pop { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
@@ -436,7 +434,6 @@
 @media (prefers-reduced-motion: reduce) { .lp .guide-photo img { animation: none; } }
 
 /* no glow; waving hand */
-.lp .guide-photo::before { display: none; }
 .lp .guide-wave { position: absolute; right: -6px; top: 34%; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
   background: #f6e27a; color: #1b211d; box-shadow: 0 6px 16px rgba(0,0,0,.35); transform-origin: 70% 90%;
   animation: guide-wave 2.4s ease-in-out 1.2s 2 both; }
@@ -446,6 +443,6 @@
 
 /* pose with hands presenting the options */
 .lp .guide { grid-template-columns: 230px 1fr; gap: 6px; max-width: 660px; }
-.lp .guide-photo { aspect-ratio: 680 / 575; }
+.lp .guide-photo { aspect-ratio: 659 / 680; }
 .lp .guide-photo img { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
 @media (max-width: 560px) { .lp .guide { grid-template-columns: 1fr; } .lp .guide-photo { width: 220px; } }
