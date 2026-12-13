@@ -446,6 +446,6 @@
 
 /* pose with hands presenting the options */
 .lp .guide { grid-template-columns: 230px 1fr; gap: 6px; max-width: 660px; }
-.lp .guide-photo { aspect-ratio: 640 / 571; }
+.lp .guide-photo { aspect-ratio: 680 / 575; }
 .lp .guide-photo img { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
 @media (max-width: 560px) { .lp .guide { grid-template-columns: 1fr; } .lp .guide-photo { width: 220px; } }
