@@ -434,3 +434,12 @@
 @keyframes guide-pop { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
 @media (max-width: 560px) { .lp .guide { grid-template-columns: 120px 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lp .guide-photo img { animation: none; } }
+
+/* no glow; waving hand */
+.lp .guide-photo::before { display: none; }
+.lp .guide-wave { position: absolute; right: -6px; top: 34%; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: #f6e27a; color: #1b211d; box-shadow: 0 6px 16px rgba(0,0,0,.35); transform-origin: 70% 90%;
+  animation: guide-wave 2.4s ease-in-out 1.2s 2 both; }
+@keyframes guide-wave { 0%,60%,100% { transform: rotate(0); } 10%,30% { transform: rotate(18deg); } 20%,40% { transform: rotate(-12deg); } }
+@media (max-width: 560px) { .lp .guide-wave { width: 36px; height: 36px; right: -4px; } .lp .guide-wave .ico { width: 20px; height: 20px; } }
+@media (prefers-reduced-motion: reduce) { .lp .guide-wave { animation: none; } }

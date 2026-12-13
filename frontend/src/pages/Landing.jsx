@@ -136,6 +136,7 @@ function Guide({ ctaHref, user }) {
     <div className="guide" data-reveal style={{ "--delay": ".4s" }} aria-live="polite">
       <figure className="guide-photo">
         <img src="/teachers/lahari-cut.webp" alt="Lahari" width={560} height={614} />
+        <span className="guide-wave" aria-hidden="true"><Icon name="hand" size={26} /></span>
       </figure>
       <div className="guide-body">
         <div className="guide-bubble">
