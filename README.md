@@ -1,8 +1,70 @@
-# EduAgent: your notes, taught on a whiteboard
+# EduAgent: the AI tutor that budgets its own effort
 
-A personal AI teacher. Upload your lectures, slides, photos of notes or homework, and EduAgent's teachers
-**teach them to you on a whiteboard, out loud, step by step**: equations, diagrams, graphs, code and tables
-appear as they explain. Interrupt any time with a question, then take a quiz to lock it in.
+**An agentic RAG tutor that turns your own notes into a teacher. It explains them out loud on a live blackboard,
+and a planner agent decides which teacher fits you, how deep each lesson goes, and how many tokens your deadline is worth.**
+
+**Live:** https://tutor-production-813c0a94.up.railway.app
+
+`Python` `Starlette` `LangGraph` `Claude (Sonnet + Haiku)` `RAG` `FAISS` `sentence-transformers` `React` `esbuild`
+`PostgreSQL` `Docker` `Railway CI/CD` `Sentry` `PWA`
+
+---
+
+## Engineering highlights
+
+- **Grounded teaching (RAG).** Uploaded PDFs, slides, photos (Claude vision), YouTube transcripts and Google Docs are
+  chunked, embedded with MiniLM (`sentence-transformers`) and indexed in a **per-module FAISS** store. Lessons,
+  quizzes and answers retrieve from the student's own material first.
+- **Multi-agent orchestration.** A **LangGraph** state machine routes every chat message: a safety guard, then a
+  coordinator that classifies intent (fast model), then specialist agents for explanation, quizzes, worked solutions
+  (with a **SymPy** tool) and progress memory. Separate agents build roadmaps, plan whiteboard lessons, and grade quizzes.
+- **Cost-aware planning.** A planner agent maps *(deadline urgency × goal × level)* to a teacher persona and a lesson
+  depth. Each depth carries its own prompt template and token ceiling (**2.5k / 4.5k / 7k / 9k**), so a student
+  cramming tomorrow gets short, sharp lessons and one with a month gets deep dives. A coach agent re-plans after every quiz.
+- **Deterministic where it should be.** Planner and coach are rule-based, not LLM calls: zero cost, instant, and every
+  decision comes with a human-readable reason. LLMs are used only where they add value.
+- **Model routing.** Claude Sonnet for teaching; Claude Haiku for intent classification, topic matching and safety checks.
+- **A zero-AI tier.** The Free plan teaches from the student's documents with **no LLM calls at all**: lessons come from
+  the notes' own sections (embedding match), and quizzes are generated fill-in-the-blank from the text.
+- **Usage metering and limits.** Every model call is metered (input, output and cache tokens, and dollar cost) per user
+  and per feature. Plan allowances, a burst limiter and a global daily spend cap return a structured `402` the UI turns
+  into an upgrade prompt, while notes and progress keep working.
+- **Production SaaS.** Email/password auth with verification and reset, referral credits, tiered monthly and yearly plans,
+  HMAC-verified payment webhooks, a separate admin console with a sign-up → paid funnel, health checks, client error logging,
+  Sentry, and an installable PWA.
+- **Deployment.** Multi-stage Docker build (esbuild front end + Python API), auto-deploy to Railway on every push to `main`,
+  PostgreSQL in production and SQLite locally behind one connection wrapper.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Student browser<br/>React SPA + PWA] -->|REST /api| S[Starlette API]
+  S --> AUTH[Auth, plans,<br/>usage metering]
+  S --> ING[Ingest agent<br/>PDF · photos · YouTube · Docs]
+  ING --> EMB[MiniLM embeddings] --> VS[(FAISS index<br/>per module)]
+  S --> PL[Planner agent<br/>teacher · depth · schedule]
+  PL --> LA[Lesson agent<br/>whiteboard steps]
+  VS --> LA
+  S --> G[LangGraph chat workflow]
+  G --> SG[Safety guard] --> CO[Coordinator<br/>intent · Haiku]
+  CO --> EX[Explain] & QZ[Quiz] & SO[Solve + SymPy] & ME[Memory]
+  VS --> EX
+  QZ --> FB[Feedback agent] --> CH[Coach agent<br/>re-plans]
+  LA & EX & SO --> LLM[Claude Sonnet]
+  AUTH & CH --> DB[(PostgreSQL)]
+```
+
+## Key design decisions
+
+| Decision | Why |
+|---|---|
+| Token budget set per lesson by the planner | Lesson cost scales with what the student actually needs, not one fixed prompt for everyone. |
+| Rule-based planner and coach | Predictable, explainable, free to run; an LLM would add cost and variance for a lookup-table problem. |
+| Per-module FAISS indexes | Retrieval stays scoped to one course, so material from another subject never leaks into a lesson. |
+| Haiku for routing, Sonnet for teaching | Cheap, fast classification; the strong model only where quality is visible. |
+| Free tier with zero AI | The product can be offered free without inference cost or abuse risk. |
+| Metering at the LLM wrapper | One choke point records every call, so limits and analytics can't be bypassed by a new feature. |
 
 ## Features
 
@@ -64,6 +126,9 @@ Open http://localhost:8000. While editing the front end, run `npm run watch` in 
 | `PAYMENT_LINK` | Optional payment page button (PayPal.me, UPI link, Gumroad…). |
 | `DAILY_BUDGET_USD` | Safety cap on everyone's combined AI spend per day (default `10`). |
 | `BURST_LIMIT` | Max AI actions per person in 10 minutes (default `20`). |
+| `DATABASE_URL` | Postgres connection (Railway sets it via `${{Postgres.DATABASE_URL}}`). Without it: local SQLite file. |
+| `CLAUDE_MODEL` / `CLAUDE_FAST_MODEL` | Override models (defaults: `claude-sonnet-5-5`, `claude-haiku-5-5`). |
+| `GROQ_API_KEY` | Alternative AI (no photo reading). |
 
 ### Plans
 | Plan | Price | Teaching |
@@ -101,9 +166,6 @@ error reporting, and install-to-phone (PWA). See **LAUNCH.md** for the keys that
 - **Students:** `https://<your-app>/`, for signing up, learning, quizzes and progress.
 - **Admin:** `https://<your-app>/admin`, a separate sign-in for the admin account only. Student accounts are refused there,
   and the student site never shows admin controls.
-| `DATABASE_URL` | Postgres connection (Railway sets it via `${{Postgres.DATABASE_URL}}`). Without it: local SQLite file. |
-| `CLAUDE_MODEL` / `CLAUDE_FAST_MODEL` | Override models (defaults: `claude-sonnet-5-5`, `claude-haiku-5-5`). |
-| `GROQ_API_KEY` | Alternative AI (no photo reading). |
 
 ## Deploy on Railway
 
