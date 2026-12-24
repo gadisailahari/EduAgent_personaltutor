@@ -1,5 +1,6 @@
 // Pages opened from email links (and "Forgot password?"): no login needed.
 import { useEffect, useState } from "react";
+import Captcha from "../components/Captcha.jsx";
 import { api } from "../api.js";
 import { href, navigate } from "../router.js";
 import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
@@ -20,6 +21,8 @@ export function Forgot({ emailEnabled }) {
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [ckey, setCkey] = useState(0);
   return (
     <Card>
       <h2>Reset your password</h2>
@@ -28,11 +31,12 @@ export function Forgot({ emailEnabled }) {
         {!emailEnabled && <p className="muted small">Email isn't switched on for this site yet, so ask the site owner to send you a reset link.</p>}
         <a className="btn block" href={href("/login")}>Back to log in</a>
       </>) : (
-        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(""); try { await api.forgot(email); setSent(true); } catch (x) { setErr(x.message); } finally { setBusy(false); } }}>
+        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(""); try { await api.forgot(email, captcha); setSent(true); } catch (x) { setErr(x.message); setCkey((k) => k + 1); } finally { setBusy(false); } }}>
           <p className="muted">Enter your account's email and we'll send you a link to choose a new password.</p>
           <label>Email</label><input type="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+          <Captcha key={ckey} onToken={setCaptcha} />
           {err && <div className="error-text">{err}</div>}
-          <button className="btn primary block" disabled={busy || !email}>{busy ? "Sending…" : "Send reset link"}</button>
+          <button className="btn primary block" disabled={busy || !email || !captcha}>{busy ? "Sending…" : "Send reset link"}</button>
           <p className="muted small center" style={{ marginTop: 14 }}><a href={href("/login")}>Back to log in</a></p>
         </form>
       )}

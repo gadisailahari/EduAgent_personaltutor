@@ -110,11 +110,21 @@ def handle(event: dict) -> str:
         user = accounts.get_user_by_email(a["user_email"])
     if not user:
         return "unknown user"
+    if STORE and str(a.get("store_id", STORE)) != str(STORE):
+        return "ignored"                         # another store's product
+    # The plan comes only from the product (variant) that was actually paid for. Custom data on a checkout
+    # link can be typed by the buyer, so it is never trusted for the plan or the period.
     plan, period = _plan_for_variant(a.get("variant_id"))
-    plan, period = plan or custom.get("plan"), period or custom.get("period", "monthly")
+    if not plan:
+        print(f"[payments] {name}: unknown variant {a.get('variant_id')!r} for {user['email']}, ignored", flush=True)
+        return "ignored"
+    # Ignore events older than the last one applied (replayed or out of order).
+    stamp = str(a.get("updated_at") or "")
+    if stamp and user.get("pay_updated_at") and stamp < str(user["pay_updated_at"]):
+        return "stale"
     status = a.get("status")
     live = status in LIVE
-    accounts.update_user(user["user_id"], plan=plan if (live and plan) else "free", billing_period=period,
+    accounts.update_user(user["user_id"], plan=plan if live else "free", billing_period=period, pay_updated_at=stamp or None,
                          pay_subscription_id=str(data.get("id") or ""), pay_status=status,
                          pay_renews_at=(a.get("ends_at") if status == "cancelled" else a.get("renews_at")),
                          pay_portal_url=(a.get("urls") or {}).get("customer_portal"))

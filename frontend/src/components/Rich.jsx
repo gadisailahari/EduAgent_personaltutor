@@ -7,11 +7,13 @@ import katex from "katex";
 marked.setOptions({ gfm: true, breaks: true });
 
 export function mathHtml(latex, display = false) {
+  let html;
   try {
-    return katex.renderToString(latex, { displayMode: display, throwOnError: false, output: "html", strict: "ignore" });
+    html = katex.renderToString(String(latex ?? ""), { displayMode: display, throwOnError: false, output: "html", strict: "ignore", trust: false });
   } catch {
-    return `<code>${latex.replace(/</g, "&lt;")}</code>`;
+    html = `<code>${String(latex ?? "").replace(/</g, "&lt;")}</code>`;
   }
+  return DOMPurify.sanitize(html);      // AI-written maths is cleaned too, not just text
 }
 
 export function richHtml(text, inline = false) {

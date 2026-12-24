@@ -15,7 +15,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta
 
-from memory.long_term_db import _connect, _now, get_or_create_student, USE_POSTGRES
+from memory.long_term_db import _connect, _now, get_or_create_student, USE_POSTGRES, system
 
 SESSION_DAYS = 30
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -54,7 +54,8 @@ def init_accounts():
     conn.commit()
     for col, typ in (("email_verified", "INTEGER DEFAULT 0"), ("referral_code", "TEXT"), ("referred_by", "TEXT"),
                      ("bonus_lessons", "INTEGER DEFAULT 0"), ("pay_subscription_id", "TEXT"), ("pay_portal_url", "TEXT"),
-                     ("pay_status", "TEXT"), ("pay_renews_at", "TEXT"), ("billing_period", "TEXT")):
+                     ("pay_status", "TEXT"), ("pay_renews_at", "TEXT"), ("billing_period", "TEXT"),
+                     ("pay_updated_at", "TEXT")):
         try:
             conn.execute(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} {typ}" if USE_POSTGRES
                          else f"ALTER TABLE users ADD COLUMN {col} {typ}")
@@ -91,13 +92,14 @@ def _user_row(r):
     return {"user_id": r[0], "email": r[1], "name": r[2], "is_admin": bool(r[3]), "plan": r[4] or "free",
             "created_at": r[5], "email_verified": bool(r[6]), "referral_code": r[7], "referred_by": r[8],
             "bonus_lessons": int(r[9] or 0), "pay_subscription_id": r[10], "pay_portal_url": r[11],
-            "pay_status": r[12], "pay_renews_at": r[13], "billing_period": r[14] or "monthly"}
+            "pay_status": r[12], "pay_renews_at": r[13], "billing_period": r[14] or "monthly", "pay_updated_at": r[15]}
 
 
 _COLS = ("user_id, email, name, is_admin, plan, created_at, email_verified, referral_code, referred_by, "
-         "bonus_lessons, pay_subscription_id, pay_portal_url, pay_status, pay_renews_at, billing_period")
+         "bonus_lessons, pay_subscription_id, pay_portal_url, pay_status, pay_renews_at, billing_period, pay_updated_at")
 
 
+@system
 def count_users() -> int:
     conn = _connect()
     n = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
@@ -105,6 +107,7 @@ def count_users() -> int:
     return int(n)
 
 
+@system
 def list_users() -> list:
     conn = _connect()
     rows = conn.execute(f"SELECT {_COLS} FROM users ORDER BY created_at").fetchall()
@@ -119,6 +122,7 @@ def set_plan(user_id: str, plan: str):
     conn.close()
 
 
+@system
 def get_user_by_email(email: str):
     conn = _connect()
     r = conn.execute(f"SELECT {_COLS} FROM users WHERE email=?", ((email or "").strip().lower(),)).fetchone()
@@ -128,7 +132,7 @@ def get_user_by_email(email: str):
 
 def update_user(user_id: str, **fields):
     allowed = {"plan", "email_verified", "referred_by", "bonus_lessons", "pay_subscription_id", "pay_portal_url",
-               "pay_status", "pay_renews_at", "billing_period"}
+               "pay_status", "pay_renews_at", "billing_period", "pay_updated_at"}
     fields = {k: v for k, v in fields.items() if k in allowed}
     if not fields:
         return
@@ -138,6 +142,7 @@ def update_user(user_id: str, **fields):
     conn.close()
 
 
+@system
 def add_bonus_lessons(user_id: str, n: int):
     conn = _connect()
     conn.execute("UPDATE users SET bonus_lessons=COALESCE(bonus_lessons, 0)+? WHERE user_id=?", (int(n), user_id))
@@ -145,6 +150,7 @@ def add_bonus_lessons(user_id: str, n: int):
     conn.close()
 
 
+@system
 def ensure_referral_code(user_id: str) -> str:
     u = get_user(user_id)
     if u and u.get("referral_code"):
@@ -163,6 +169,7 @@ def ensure_referral_code(user_id: str) -> str:
     raise AccountError("Couldn't make a referral code. Try again.")
 
 
+@system
 def user_by_referral(code: str):
     code = (code or "").strip().lower()
     if not code:
@@ -173,6 +180,7 @@ def user_by_referral(code: str):
     return _user_row(r)
 
 
+@system
 def count_referrals(user_id: str) -> int:
     conn = _connect()
     n = conn.execute("SELECT COUNT(*) FROM users WHERE referred_by=?", (user_id,)).fetchone()[0]
@@ -209,15 +217,12 @@ def use_token(token: str, kind: str):
     if not token:
         return None
     conn = _connect()
-    r = conn.execute("SELECT user_id, expires_at, used FROM user_tokens WHERE token_hash=? AND kind=?",
-                     (_token_hash(token), kind)).fetchone()
-    if not r or r[2] or r[1] < datetime.now().isoformat():
-        conn.close()
-        return None
-    conn.execute("UPDATE user_tokens SET used=1 WHERE token_hash=?", (_token_hash(token),))
+    # One atomic statement: two requests racing with the same link can't both succeed.
+    r = conn.execute("UPDATE user_tokens SET used=1 WHERE token_hash=? AND kind=? AND used=0 AND expires_at>? "
+                     "RETURNING user_id", (_token_hash(token), kind, datetime.now().isoformat())).fetchone()
     conn.commit()
     conn.close()
-    return r[0]
+    return r[0] if r else None
 
 
 def get_user(user_id: str):

@@ -1,5 +1,6 @@
 // The admin console, served at /admin. Separate from the student site at /.
 import { useEffect, useState } from "react";
+import Captcha from "../components/Captcha.jsx";
 import { api } from "../api.js";
 import AdminPage from "./AdminPage.jsx";
 import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
@@ -48,13 +49,15 @@ function AdminLogin({ onDone }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [ckey, setCkey] = useState(0);
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setError("");
     try {
-      const r = await api.login(email, password);
+      const r = await api.login(email, password, captcha);
       if (!r.user?.is_admin) { await api.logout(); setError("This account doesn't have admin access. Students log in on the main site."); setBusy(false); return; }
       onDone();
-    } catch (err) { setError(err.message); setBusy(false); }
+    } catch (err) { setError(err.message); setBusy(false); setCkey((k) => k + 1); }
   };
   return (
     <div className="gate admin-gate">
@@ -64,8 +67,9 @@ function AdminLogin({ onDone }) {
         <p className="muted small">For the site owner only. Students log in at the <a href="/">main site</a>.</p>
         <label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
         <label>Password</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        <Captcha key={ckey} onToken={setCaptcha} />
         {error && <div className="error-text" style={{ marginTop: 8 }}>{error}</div>}
-        <button className="btn primary block" style={{ marginTop: 14 }} disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        <button className="btn primary block" style={{ marginTop: 14 }} disabled={busy || !captcha}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
     </div>
   );

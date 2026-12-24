@@ -5,7 +5,7 @@ Small tables for launch features:
 """
 import json
 import uuid
-from memory.long_term_db import _connect, _now
+from memory.long_term_db import _connect, _now, system
 
 
 def init_extras():
@@ -70,6 +70,7 @@ def forget_module_lessons(module_id: str):
     conn.close()
 
 
+@system
 def count_saved_replays() -> int:
     conn = _connect()
     n = conn.execute("SELECT COUNT(*) FROM saved_lessons").fetchone()[0]
@@ -111,6 +112,7 @@ def add_feedback(user_id: str, message: str, page: str = ""):
     conn.close()
 
 
+@system
 def list_feedback(limit: int = 50) -> list:
     conn = _connect()
     rows = conn.execute("SELECT f.feedback_id, f.user_id, f.message, f.page, f.created_at, f.done, u.name, u.email "
@@ -129,6 +131,7 @@ def mark_feedback(feedback_id: str, done: bool = True):
 
 
 # ---------------------------------------------------------------- funnel for the admin console
+@system
 def funnel() -> dict:
     conn = _connect()
     q = lambda sql: int(conn.execute(sql).fetchone()[0] or 0)

@@ -14,6 +14,8 @@ module_progress  per learner + module: weak / strong / completed topics, last to
 quiz_attempts    every quiz result (now tagged with module_id)
 sessions         short activity log
 """
+import contextvars
+import functools
 import sqlite3
 import json
 import os
@@ -48,6 +50,84 @@ def _now() -> str:
     return datetime.now().isoformat()
 
 
+# ---------------------------------------------------------------- row-level security (Postgres)
+# While a logged-in student's request runs, every connection switches to the limited role APP_ROLE and records the
+# student's id; table policies then only return and accept that student's own rows, even if a query forgets a
+# WHERE clause. Startup, sign-in, payment webhooks and admin actions run as the system and see everything.
+APP_ROLE = "eduagent_app"
+_db_user = contextvars.ContextVar("eduagent_db_user", default=None)
+_RLS = {"ready": False}
+OWNED = {   # table -> column holding the owner's user id
+    "users": "user_id", "user_sessions": "user_id", "user_tokens": "user_id", "students": "student_id",
+    "modules": "owner_id", "module_progress": "student_id", "quiz_attempts": "student_id", "sessions": "student_id",
+    "saved_lessons": "owner_id", "study_plans": "owner_id", "usage_events": "user_id", "upgrade_requests": "user_id",
+    "feedback": "user_id",
+}
+
+
+def bind_user(user_id):
+    """Scope this request's database access to one user. Returns a token for unbind()."""
+    return _db_user.set(user_id or None)
+
+
+def unbind(token):
+    _db_user.reset(token)
+
+
+def system(fn):
+    """Run fn with full access: for the few lookups that must see other users (global spend cap, referrals, e-mail taken)."""
+    @functools.wraps(fn)
+    def wrapper(*a, **k):
+        tok = _db_user.set(None)
+        try:
+            return fn(*a, **k)
+        finally:
+            _db_user.reset(tok)
+    return wrapper
+
+
+def rls_active() -> bool:
+    return USE_POSTGRES and _RLS["ready"]
+
+
+def setup_rls():
+    """Create the limited role and the per-user policies. Safe to run on every start."""
+    if not USE_POSTGRES or os.environ.get("DB_ROW_SECURITY", "on").lower() == "off":
+        return False
+    conn = _connect()
+    try:
+        conn.execute(f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='{APP_ROLE}') "
+                     f"THEN CREATE ROLE {APP_ROLE} NOLOGIN; END IF; END $$")
+        conn.execute(f"GRANT {APP_ROLE} TO CURRENT_USER")
+        conn.execute(f"GRANT USAGE ON SCHEMA public TO {APP_ROLE}")
+        conn.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {APP_ROLE}")
+        conn.execute(f"GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {APP_ROLE}")
+        # Rows aren't enough: a student may never change their own plan, admin flag, credits or billing,
+        # nor the app-wide settings, even through a bug. Only these user columns are writable.
+        conn.execute(f"REVOKE UPDATE ON users FROM {APP_ROLE}")
+        conn.execute(f"GRANT UPDATE (name, password_hash, last_login, referral_code) ON users TO {APP_ROLE}")
+        conn.execute(f"REVOKE INSERT, UPDATE, DELETE ON tutor_settings FROM {APP_ROLE}")
+        me = "current_setting('app.user_id', true)"
+        rules = {t: f"{col} = {me}" for t, col in OWNED.items()}
+        rules["module_topics"] = f"module_id IN (SELECT module_id FROM modules WHERE owner_id = {me})"
+        rules["admin_audit"] = "false"          # admins only (they run as the system)
+        rules["tutor_settings"] = None          # app-wide settings: readable by everyone, no per-user rows
+        for table, rule in rules.items():
+            if rule is None:
+                continue
+            conn.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+            conn.execute(f"DROP POLICY IF EXISTS eduagent_own ON {table}")
+            conn.execute(f"CREATE POLICY eduagent_own ON {table} USING ({rule}) WITH CHECK ({rule})")
+        conn.commit()
+        _RLS["ready"] = True
+    except Exception as e:                       # never take the site down over this; report it loudly instead
+        print(f"[security] row-level security NOT active: {e}", flush=True)
+        _RLS["ready"] = False
+    finally:
+        conn.close()
+    return _RLS["ready"]
+
+
 class _Conn:
     """Tiny wrapper so the same code runs on SQLite and Postgres (converts ? placeholders)."""
 
@@ -55,6 +135,10 @@ class _Conn:
         if USE_POSTGRES:
             import psycopg
             self._c = psycopg.connect(DATABASE_URL)
+            uid = _db_user.get()
+            if uid and _RLS["ready"]:
+                self._c.execute("SELECT set_config('app.user_id', %s, false)", (uid,))
+                self._c.execute(f"SET ROLE {APP_ROLE}")
         else:
             os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
             self._c = sqlite3.connect(DB_PATH)
@@ -170,6 +254,9 @@ def init_db():
     init_upgrades()
     from memory.extras import init_extras
     init_extras()
+    from memory.audit import init_audit
+    init_audit()
+    setup_rls()
 
 
 def _add_column(cursor, table, column, decl):
@@ -249,6 +336,14 @@ def set_tutor_setting(key: str, value: str):
 # --------------------------------------------------------------------------
 # Modules
 # --------------------------------------------------------------------------
+@system
+def _module_id_taken(module_id: str) -> bool:
+    conn = _connect()
+    r = conn.execute("SELECT 1 FROM modules WHERE module_id=?", (module_id,)).fetchone()
+    conn.close()
+    return bool(r)
+
+
 def create_module(name: str, description: str = "", topics: list = None, module_id: str = None,
                   notes_dir: str = None, index_dir: str = None, teacher_id: str = "mia", owner_id: str = None) -> str:
     """
@@ -262,9 +357,9 @@ def create_module(name: str, description: str = "", topics: list = None, module_
         base = slugify(name)
         if owner_id:  # accounts: add a random suffix so module ids can't be guessed
             import secrets
-            base = f"{base[:40]}-{secrets.token_hex(3)}"
+            base = f"{base[:40]}-{secrets.token_hex(6)}"
         module_id, n = base, 2
-        while c.execute("SELECT 1 FROM modules WHERE module_id=?", (module_id,)).fetchone():
+        while _module_id_taken(module_id):        # checked across all users, not just this one
             module_id, n = f"{base}-{n}", n + 1
     notes_dir = notes_dir or f"my_modules/{module_id}/notes"
     index_dir = index_dir or f"my_modules/{module_id}/index"
@@ -470,6 +565,8 @@ def get_learner_profile(student_id: str, module_id: str = None) -> dict:
 
 
 def _edit_list(student_id: str, module_id: str, column: str, topic: str, add: bool):
+    if column not in ("weak_topics", "strong_topics", "completed_topics"):     # column names can't be parameters
+        raise ValueError("unknown progress column")
     topic = normalize_topic(topic)
     if not topic or not module_id:
         return

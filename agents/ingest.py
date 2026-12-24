@@ -76,7 +76,7 @@ def _google_doc_text(url: str) -> str:
     req = urllib.request.Request(export, headers={"User-Agent": "EduAgent/2.0"})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
-            text = r.read().decode("utf-8", errors="ignore")
+            text = r.read(5 * 1024 * 1024).decode("utf-8", errors="ignore")      # 5 MB is plenty for a doc
     except Exception:
         raise RuntimeError("Couldn't open that Google Doc. Make sure it's shared as 'Anyone with the link can view'.")
     if "<html" in text[:500].lower():

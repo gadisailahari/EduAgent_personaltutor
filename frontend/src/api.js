@@ -24,9 +24,9 @@ const m = (id) => `/api/modules/${encodeURIComponent(id)}`;
 export const api = {
   session: () => request("GET", "/api/session"),
   signup: (d) => request("POST", "/api/auth/signup", d),
-  login: (email, password) => request("POST", "/api/auth/login", { email, password }),
+  login: (email, password, captcha) => request("POST", "/api/auth/login", { email, password, captcha }),
   logout: () => request("POST", "/api/auth/logout"),
-  forgot: (email) => request("POST", "/api/auth/forgot", { email }),
+  forgot: (email, captcha) => request("POST", "/api/auth/forgot", { email, captcha }),
   resetPassword: (token, password) => request("POST", "/api/auth/reset", { token, password }),
   verifyEmail: (token) => request("POST", "/api/auth/verify", { token }),
   resendVerify: () => request("POST", "/api/auth/resend"),

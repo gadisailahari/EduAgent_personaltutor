@@ -98,6 +98,24 @@ export default function AdminPage() {
           </tbody>
         </table>
       </div>
+      {data.audit?.length > 0 && (
+        <div className="card" style={{ marginTop: 16, overflowX: "auto" }}>
+          <h3 className="row" style={{ marginTop: 0 }}><Icon name="shield-check" size={18} /> Admin activity</h3>
+          <table className="admin-table">
+            <thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Target</th><th>Details</th><th>From</th></tr></thead>
+            <tbody>
+              {data.audit.map((a, i) => (
+                <tr key={i}>
+                  <td className="muted small">{new Date(a.at).toLocaleString()}</td><td>{a.admin}</td>
+                  <td>{a.action.replaceAll("_", " ")}</td><td className="muted small">{a.target}</td>
+                  <td className="muted small">{Object.entries(a.detail || {}).map(([k, v]) => `${k}: ${v}`).join(" · ")}</td>
+                  <td className="muted small">{a.ip}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <p className="muted small" style={{ marginTop: 12 }}>Free uses no AI. AI allowances and prices are Railway variables: PLAN_PLUS_USD, PLAN_PRO_USD, PLAN_PREMIUM_USD, PRICE_PLUS, PRICE_PRO, PRICE_PREMIUM, DAILY_BUDGET_USD. Payment instructions shown to students: PAYMENT_INSTRUCTIONS, PAYMENT_LINK.</p>
     </div>
   );

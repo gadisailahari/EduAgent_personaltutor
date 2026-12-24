@@ -3,7 +3,7 @@ Plan requests. A student clicks "Subscribe" on the plans page, pays you the way 
 and the request waits here until the admin activates it in the admin console.
 """
 import uuid
-from memory.long_term_db import _connect, _now, USE_POSTGRES
+from memory.long_term_db import _connect, _now, USE_POSTGRES, system
 
 
 def init_upgrades():
@@ -62,6 +62,7 @@ def pending_for(user_id: str):
     return _row(r)
 
 
+@system
 def list_pending() -> list:
     conn = _connect()
     rows = conn.execute(f"SELECT {_COLS} FROM upgrade_requests WHERE status='pending' ORDER BY created_at").fetchall()

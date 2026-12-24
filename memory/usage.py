@@ -6,7 +6,7 @@ the model, the exact token counts the API returned, and the cost in US dollars.
 Plans give each user a monthly dollar allowance (see plans.py).
 """
 from datetime import datetime
-from memory.long_term_db import _connect, _now, USE_POSTGRES
+from memory.long_term_db import _connect, _now, USE_POSTGRES, system
 
 # USD per million tokens (input, output). Source: platform.claude.com/docs/en/about-claude/pricing
 PRICES = {
@@ -108,6 +108,7 @@ def month_spend(user_id: str) -> float:
     return spend_since(month_start(), user_id)
 
 
+@system
 def today_spend_all() -> float:
     return spend_since(day_start())
 
@@ -121,6 +122,7 @@ def feature_counts(user_id: str, since: datetime) -> dict:
     return {r[0]: {"count": int(r[1]), "cost": round(float(r[2]), 4)} for r in rows}
 
 
+@system
 def all_users_month() -> dict:
     """user_id -> {cost, tokens, lessons, quizzes, chats} for the current month (admin page)."""
     since = month_start().isoformat()

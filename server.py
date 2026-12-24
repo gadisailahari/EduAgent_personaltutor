@@ -37,14 +37,16 @@ from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
 
 import llm
-from security import Guard, clean
+import security
+from security import Guard, clean, check_upload, captcha_ok, captcha_on
 from teachers import TEACHERS, DEFAULT_TEACHER
 from memory.long_term_db import (
     init_db, get_or_create_student, set_student_level, get_student, set_student_quiz_length,
     list_modules, get_module, create_module, update_module, delete_module, get_module_topics, set_module_topics,
     get_learner_profile, set_active_module, save_session, USE_POSTGRES,
 )
-from memory import accounts, usage, upgrades, extras
+from memory import accounts, usage, upgrades, extras, audit
+from memory import long_term_db as db
 from agents import planner
 import emailer
 import payments
@@ -127,13 +129,15 @@ def _set_session_cookie(request: Request, resp: Response, token: str):
                     httponly=True, samesite="lax", secure=secure)
 
 
-def api(fn):
-    """Wrap an endpoint: require login, handle errors, return JSON. The user is in request.state.user."""
+def api(fn, as_system: bool = False):
+    """Wrap an endpoint: require login, handle errors, return JSON. The user is in request.state.user.
+    The database is scoped to that user (row-level security) unless as_system (admin endpoints)."""
     async def endpoint(request: Request):
         user = await run_in_threadpool(_current_user, request)
         if not user:
             return JSONResponse({"error": "Please log in."}, status_code=401)
         request.state.user = user
+        scope = db.bind_user(None if as_system else user["user_id"])
         try:
             result = await fn(request)
             return result if isinstance(result, Response) else JSONResponse(result)
@@ -144,6 +148,8 @@ def api(fn):
         except Exception as e:
             traceback.print_exc()
             return JSONResponse({"error": "Something went wrong on our side. Please try again."}, status_code=500)
+        finally:
+            db.unbind(scope)
     return endpoint
 
 
@@ -153,12 +159,16 @@ async def no_such_api(request: Request):
 
 def admin_api(fn):
     """Admin endpoints look exactly like an address that doesn't exist, unless an admin is logged in."""
-    inner = api(fn)
+    inner = api(fn, as_system=True)
 
     async def endpoint(request: Request):
         user = await run_in_threadpool(_current_user, request)
         return await inner(request) if user and user.get("is_admin") else await no_such_api(request)
     return endpoint
+
+
+def _audit(request: Request, action: str, target: str = "", **detail):
+    audit.log(request.state.user, action, target, detail, request.client.host if request.client else "")
 
 
 def _text(value, limit: int, what: str = "That text") -> str:
@@ -308,8 +318,17 @@ async def session(request: Request):
         "storage": "postgres" if USE_POSTGRES else "sqlite",
         "plans": plans.public_plans(),
         "site": {**SITE, "email_enabled": emailer.enabled(), "payments": payments.enabled(),
+                 "captcha_site_key": security.CAPTCHA_SITE_KEY if captcha_on() else "",
                  "trial": plans.FREE_AI_TRIAL, "referral_bonus": plans.REFERRAL_BONUS},
     })
+
+
+async def _human(request: Request, d: dict) -> bool:
+    ip = request.client.host if request.client else ""
+    return await run_in_threadpool(captcha_ok, str(d.get("captcha", "")), ip)
+
+
+CAPTCHA_FAIL = {"error": "Please complete the \"I'm human\" check and try again.", "captcha": True}
 
 
 async def signup(request: Request):
@@ -317,6 +336,8 @@ async def signup(request: Request):
     ip = request.client.host if request.client else "?"
     if _rate_limited("signup:" + ip, limit=10, window=3600):
         return JSONResponse({"error": "Too many attempts. Try again later."}, status_code=429)
+    if not await _human(request, d):
+        return JSONResponse(CAPTCHA_FAIL, status_code=400)
     mode = _signup_mode()
     if mode == "closed":
         return JSONResponse({"error": "Sign-ups are closed right now."}, status_code=403)
@@ -354,6 +375,8 @@ async def login(request: Request):
     ip = request.client.host if request.client else "?"
     if _rate_limited("login:" + email) or _rate_limited("login-ip:" + ip, limit=30):
         return JSONResponse({"error": "Too many failed attempts. Wait 15 minutes and try again."}, status_code=429)
+    if not await _human(request, d):
+        return JSONResponse(CAPTCHA_FAIL, status_code=400)
     user = await run_in_threadpool(accounts.authenticate, email, str(d.get("password", "")))
     if not user:
         _record_failure("login:" + email)
@@ -372,6 +395,8 @@ async def forgot(request: Request):
     ip = request.client.host if request.client else "?"
     if _rate_limited("forgot:" + ip, limit=5, window=3600):
         return JSONResponse({"error": "Too many requests. Try again later."}, status_code=429)
+    if not await _human(request, d):
+        return JSONResponse(CAPTCHA_FAIL, status_code=400)
     _record_failure("forgot:" + ip)
     user = await run_in_threadpool(accounts.get_user_by_email, email)
     if user:
@@ -565,6 +590,10 @@ async def upload_notes(request: Request):
         data = await f.read()
         if len(data) > MAX_UPLOAD:
             problems.append(f"{name}: larger than 25 MB")
+            continue
+        bad = check_upload(name, data) if (ext in IMAGE_TYPES or ext in NOTE_EXTS) else None
+        if bad:
+            problems.append(f"{name}: {bad}")
             continue
         if ext in IMAGE_TYPES:
             if not plans.ai_allowed(request.state.user):
@@ -952,7 +981,12 @@ async def feedback(request: Request):
 async def health(request: Request):
     try:
         await run_in_threadpool(accounts.count_users)
-        return JSONResponse({"ok": True, "db": "ok", "ai": llm.ai_ready()})
+        # Fail loudly, not open: on Postgres, row-level security must be active unless deliberately switched off.
+        rls_expected = USE_POSTGRES and os.environ.get("DB_ROW_SECURITY", "on").lower() != "off"
+        if rls_expected and not db.rls_active():
+            return JSONResponse({"ok": False, "db": "ok", "row_security": "off"}, status_code=503)
+        return JSONResponse({"ok": True, "db": "ok", "ai": llm.ai_ready(),
+                             "row_security": "on" if db.rls_active() else "n/a"})
     except Exception as e:
         print(f"[health] {type(e).__name__}: {str(e)[:200]}", flush=True)
         return JSONResponse({"ok": False, "db": "error"}, status_code=503)
@@ -987,7 +1021,7 @@ async def admin_users(request: Request):
                                       for k, v in plans.PLANS.items()},
             "today_spend": round(usage.today_spend_all(), 4), "daily_budget": plans.DAILY_BUDGET_USD,
             "month_spend": round(sum(m.get("cost", 0) for m in month.values()), 4), "signup": _signup_mode(),
-            "funnel": extras.funnel(), "feedback": extras.list_feedback(30),
+            "funnel": extras.funnel(), "feedback": extras.list_feedback(30), "audit": audit.recent(50),
             "keys": {"email": emailer.enabled(), "payments": payments.enabled(), "sentry": bool(os.environ.get("SENTRY_DSN")),
                      "analytics": bool(SITE["plausible"]), "public_url": PUBLIC_URL or None},
             "requests": [{**r, "user": next(({"name": u["name"], "email": u["email"], "plan": u["plan"]}
@@ -1003,7 +1037,9 @@ async def admin_user(request: Request):
         raise ApiError("Unknown plan.")
     if not accounts.get_user(request.path_params["uid"]):
         raise ApiError("User not found.", 404)
+    before = accounts.get_user(request.path_params["uid"])["plan"]
     accounts.set_plan(request.path_params["uid"], plan)
+    _audit(request, "change_plan", request.path_params["uid"], before=before, after=plan)
     p = upgrades.pending_for(request.path_params["uid"])
     if p and p["plan"] == plan:
         upgrades.resolve(p["id"], "activated")
@@ -1015,13 +1051,16 @@ async def admin_reset_link(request: Request):
     u = accounts.get_user(request.path_params["uid"])
     if not u:
         raise ApiError("User not found.", 404)
+    _audit(request, "create_reset_link", u["user_id"], email=u["email"])
     return {"link": f"{_base_url(request)}/#/reset?token={accounts.create_token(u['user_id'], 'reset')}",
             "expires_hours": accounts.TOKEN_HOURS["reset"]}
 
 
 @admin_api
 async def admin_feedback(request: Request):
-    extras.mark_feedback(request.path_params["fid"], bool((await _json(request)).get("done", True)))
+    done = bool((await _json(request)).get("done", True))
+    extras.mark_feedback(request.path_params["fid"], done)
+    _audit(request, "mark_feedback", request.path_params["fid"], done=done)
     return {"ok": True}
 
 
@@ -1038,6 +1077,7 @@ async def admin_request(request: Request):
         upgrades.resolve(r["id"], "dismissed")
     else:
         raise ApiError("Unknown action.")
+    _audit(request, f"request_{action}", r["user_id"], plan=r["plan"], request_id=r["id"])
     return {"ok": True}
 
 
@@ -1054,6 +1094,7 @@ async def lifespan(app):
     init_db()
     print(f"EduAgent ready · storage={'Postgres' if USE_POSTGRES else 'SQLite'} · "
           f"AI={llm.PROVIDER if llm.ai_ready() else 'NOT SET'} · accounts={accounts.count_users()} · "
+          f"row security={'on' if db.rls_active() else 'off'} · captcha={'on' if captcha_on() else 'off'} · "
           f"signups={_signup_mode()} · daily cap=${plans.DAILY_BUDGET_USD:g} · "
           f"plans: " + ", ".join(f"{plans.PLANS[k]['name']} {plans.PLANS[k]['price']} (AI ${plans.PLANS[k]['monthly_usd']:g})"
                                  for k in plans.PUBLIC_PLANS) +
@@ -1120,4 +1161,4 @@ if os.path.isdir(os.path.join(DIST, "assets")):
 routes.append(Route("/api/{path:path}", no_such_api, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]))
 routes.append(Route("/{path:path}", spa))
 
-app = Starlette(routes=routes, lifespan=lifespan, middleware=[Middleware(Guard)])
+app = Starlette(debug=False, routes=routes, lifespan=lifespan, middleware=[Middleware(Guard)])   # never show tracebacks to visitors

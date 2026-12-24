@@ -42,6 +42,20 @@ grow, especially if you sell to schools or in the EU.
 Referral links (`/?ref=code`) already let invited friends join without the invite code. When emails are on,
 set `OPEN_SIGNUPS=true` to let anyone join. The `DAILY_BUDGET_USD` cap protects you either way.
 
+## 7. Security (on by default)
+Everything below is already switched on; only the CAPTCHA needs keys.
+- **Bot check on sign-up, log-in and forgot-password (Cloudflare Turnstile, free).** At https://dash.cloudflare.com →
+  Turnstile → Add site (your Railway domain), then set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Until both are set
+  the forms work without it.
+- **Row-level security** in Postgres: during a student's request the database itself only returns that student's rows.
+  The deploy log line `EduAgent ready · … row security=on` confirms it. `DB_ROW_SECURITY=off` turns it off in an emergency.
+- **HTTPS only** (plain http is redirected, HSTS), **same-site check** on every change (blocks CSRF), **rate limit**
+  of `API_RATE_LIMIT` requests per minute per address (default 240), **upload checks** by file content, strict
+  **security headers**, **admin activity log** in the admin console, signed payment webhooks.
+- **GitHub → Settings → Code security → turn on "Dependabot alerts" and "Dependabot security updates"** (one click each)
+  so you're told about vulnerable packages; weekly update pull requests come from `.github/dependabot.yml`.
+- Tests: `python -m pytest tests` (add `DATABASE_URL=postgresql://…` to also test row-level security).
+
 ## Settings reference
 | Variable | Default | What it does |
 |---|---|---|
@@ -50,6 +64,9 @@ set `OPEN_SIGNUPS=true` to let anyone join. The `DAILY_BUDGET_USD` cap protects 
 | `PRICE_*_YEARLY` | 10× monthly | Yearly prices shown (2 months free) |
 | `PLAN_PLUS_USD` etc. | 1.25 / 3 / 7 | Monthly AI allowance per paid plan (USD of Claude cost) |
 | `DAILY_BUDGET_USD` | 10 | Safety cap on everyone's AI spend per day |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | off | Cloudflare bot check on sign-up, log-in, forgot-password |
+| `API_RATE_LIMIT` | 240 | Max API requests per minute from one address |
+| `DB_ROW_SECURITY` | on | `off` disables Postgres row-level security (emergency only) |
 
 ## Not code (your call)
 - Pick one niche to launch with (one exam or subject), and write the landing page for it.

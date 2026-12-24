@@ -187,4 +187,6 @@ Add `ANTHROPIC_API_KEY` and `SIGNUP_CODE` under **tutor → Variables**.
 
 ```bash
 python quick_test.py      # offline checks: database, roadmaps, notes, safety
+python -m pytest tests    # security: auth on every route, no cross-user access, CSRF, rate limits, uploads, CAPTCHA, audit log
+DATABASE_URL=postgresql://... python -m pytest tests   # also proves Postgres row-level security
 ```

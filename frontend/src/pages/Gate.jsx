@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../api.js";
 import { href, navigate } from "../router.js";
 import { Icon, TeacherAvatar, Logo } from "../icons.jsx";
+import Captcha from "../components/Captcha.jsx";
 
 const LEVELS = ["beginner", "intermediate", "advanced"];
 
@@ -17,16 +18,18 @@ export default function Auth({ mode = "login", signup = "open", onDone }) {
   const ref = (() => { try { return localStorage.getItem("eduagent_ref") || ""; } catch { return ""; } })();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [ckey, setCkey] = useState(0);
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true); setErr("");
     try {
-      if (isSignup) await api.signup({ name, email, password, level, invite_code: code, ref, agree });
-      else await api.login(email, password);
+      if (isSignup) await api.signup({ name, email, password, level, invite_code: code, ref, agree, captcha });
+      else await api.login(email, password, captcha);
       await onDone();
       if (!location.hash.startsWith("#/m/")) navigate("/app");
-    } catch (x) { setErr(x.message); }
+    } catch (x) { setErr(x.message); setCkey((k) => k + 1); }
     finally { setBusy(false); }
   }
 
@@ -56,9 +59,10 @@ export default function Auth({ mode = "login", signup = "open", onDone }) {
             <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
               <span>I'm 13 or older and I agree to the <a href={href("/terms")} target="_blank" rel="noreferrer">Terms</a> and <a href={href("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a>.</span></label>
           </>)}
+          <Captcha key={ckey} onToken={setCaptcha} />
           {err && <div className="error-text">{err}</div>}
           {!isSignup && <p className="small" style={{ textAlign: "right", margin: "6px 0 0" }}><a href={href("/forgot")}>Forgot password?</a></p>}
-          <button className="btn primary block" disabled={busy || !email || !password || (isSignup && (!name.trim() || !agree))}>
+          <button className="btn primary block" disabled={busy || !captcha || !email || !password || (isSignup && (!name.trim() || !agree))}>
             {busy ? "Please wait…" : isSignup ? "Create account" : "Log in"}
           </button>
         </>)}

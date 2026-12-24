@@ -423,3 +423,4 @@ label.row, b.row, h2.row, h3.row, p.row { gap: 8px; align-items: center; }
 .t-avatar.photo .ai-tag { position: absolute; right: -4px; bottom: -2px; font: 700 .62rem/1 var(--font); letter-spacing: .04em; padding: 3px 5px;
   border-radius: 6px; color: #101613; background: var(--tc); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .t-avatar.photo.talking { box-shadow: 0 0 0 5px color-mix(in srgb, var(--tc) 30%, transparent), 0 6px 16px rgba(0,0,0,.35); }
+.captcha { margin: 12px 0 4px; min-height: 65px; }
