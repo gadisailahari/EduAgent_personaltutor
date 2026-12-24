@@ -1,8 +1,8 @@
+import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "katex/dist/katex.min.css";
 import "./styles.css";
 import App from "./App.jsx";
-import AdminApp from "./admin/AdminApp.jsx";
 import { registerServiceWorker, reportErrors } from "./pwa.js";
 
 // Remember a friend's referral code from links like https://…/?ref=abc1234
@@ -13,6 +13,7 @@ try {
 registerServiceWorker();
 reportErrors();
 
-// Two sites in one build: /admin is the admin console, everything else is the student app.
+// /admin is the admin console, everything else is the student app. The console's code is only sent to that address.
+const AdminApp = lazy(() => import("./admin/AdminApp.jsx"));
 const isAdmin = window.location.pathname.replace(/\/+$/, "") === "/admin";
-createRoot(document.getElementById("root")).render(isAdmin ? <AdminApp /> : <App />);
+createRoot(document.getElementById("root")).render(isAdmin ? <Suspense fallback={null}><AdminApp /></Suspense> : <App />);
