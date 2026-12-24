@@ -9,7 +9,7 @@ langgraph
 starlette
 uvicorn[standard]
 python-multipart
-youtube-transcript-api>=1.0
+youtube-transcript-api>=1.2.6
 faiss-cpu
 sentence-transformers
 pypdf
