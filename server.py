@@ -29,6 +29,7 @@ if os.environ.get("SENTRY_DSN"):          # error alerts (optional): https://sen
         print(f"Sentry not started: {_e}")
 
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, FileResponse, Response
@@ -36,6 +37,7 @@ from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
 
 import llm
+from security import Guard, clean
 from teachers import TEACHERS, DEFAULT_TEACHER
 from memory.long_term_db import (
     init_db, get_or_create_student, set_student_level, get_student, set_student_quiz_length,
@@ -86,7 +88,7 @@ class ApiError(Exception):
 async def _json(request: Request) -> dict:
     try:
         data = await request.json()
-        return data if isinstance(data, dict) else {}
+        return clean(data) if isinstance(data, dict) else {}
     except Exception:
         return {}
 
@@ -105,7 +107,11 @@ def _signup_mode() -> str:
 
 
 def _rate_limited(key: str, limit: int = 8, window: int = 900) -> bool:
-    q, now = _attempts[key], time.time()
+    now = time.time()
+    if len(_attempts) > 20000:          # keep memory bounded
+        for k in [k for k, v in _attempts.items() if not v or now - v[-1] > 3600]:
+            _attempts.pop(k, None)
+    q = _attempts[key]
     while q and now - q[0] > window:
         q.popleft()
     return len(q) >= limit
@@ -137,8 +143,52 @@ def api(fn):
             return JSONResponse({"error": str(e), "limit": e.code}, status_code=402)
         except Exception as e:
             traceback.print_exc()
-            return JSONResponse({"error": f"Something went wrong: {e}"}, status_code=500)
+            return JSONResponse({"error": "Something went wrong on our side. Please try again."}, status_code=500)
     return endpoint
+
+
+async def no_such_api(request: Request):
+    return JSONResponse({"error": "Not found."}, status_code=404)
+
+
+def admin_api(fn):
+    """Admin endpoints look exactly like an address that doesn't exist, unless an admin is logged in."""
+    inner = api(fn)
+
+    async def endpoint(request: Request):
+        user = await run_in_threadpool(_current_user, request)
+        return await inner(request) if user and user.get("is_admin") else await no_such_api(request)
+    return endpoint
+
+
+def _text(value, limit: int, what: str = "That text") -> str:
+    out = str(value or "").strip()
+    if len(out) > limit:
+        raise ApiError(f"{what} is too long (up to {limit:,} characters).")
+    return out
+
+
+def _check_password(request: Request, password: str, message: str):
+    """Ask for the current password before a sensitive change, with a limit on wrong tries."""
+    user, key = request.state.user, "pw:" + _uid(request)
+    if _rate_limited(key):
+        raise ApiError("Too many failed attempts. Wait 15 minutes and try again.", 429)
+    if not accounts.authenticate(user["email"], password):
+        _record_failure(key)
+        raise ApiError(message, 403)
+
+
+def _int(value, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _keep_quiz(qid: str, q: dict):
+    while len(_quizzes) >= 2000:                        # oldest unfinished quizzes go first
+        _quizzes.pop(next(iter(_quizzes)), None)
+    _quizzes[qid] = q
 
 
 def _uid(request: Request) -> str:
@@ -161,14 +211,22 @@ async def _ai(request: Request, feature: str, fn, *args):
 def _base_url(request: Request) -> str:
     if PUBLIC_URL:
         return PUBLIC_URL
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    return f"{proto}://{request.headers.get('host') or request.url.netloc}"
+    # Never build email links from the Host header on a live site: a caller could point a reset link at their own server.
+    if os.environ.get("RAILWAY_PUBLIC_DOMAIN"):
+        return "https://" + os.environ["RAILWAY_PUBLIC_DOMAIN"]
+    if request.url.hostname in ("localhost", "127.0.0.1"):
+        return f"{request.url.scheme}://{request.url.netloc}"
+    raise ApiError("PUBLIC_URL isn't set on the server, so links can't be made.", 503)
 
 
 def _send_verify(request: Request, user: dict):
     if user.get("email_verified") or not emailer.enabled():
         return
-    link = f"{_base_url(request)}/#/verify?token={accounts.create_token(user['user_id'], 'verify')}"
+    try:
+        link = f"{_base_url(request)}/#/verify?token={accounts.create_token(user['user_id'], 'verify')}"
+    except ApiError as e:
+        print(f"[email] verification not sent: {e}", flush=True)
+        return
     emailer.send_verify(user["email"], user["name"], link)
 
 
@@ -317,8 +375,11 @@ async def forgot(request: Request):
     _record_failure("forgot:" + ip)
     user = await run_in_threadpool(accounts.get_user_by_email, email)
     if user:
-        link = f"{_base_url(request)}/#/reset?token={accounts.create_token(user['user_id'], 'reset')}"
-        await run_in_threadpool(emailer.send_reset, user["email"], user["name"], link)
+        try:
+            link = f"{_base_url(request)}/#/reset?token={accounts.create_token(user['user_id'], 'reset')}"
+            await run_in_threadpool(emailer.send_reset, user["email"], user["name"], link)
+        except ApiError as e:
+            print(f"[email] reset link not sent: {e}", flush=True)
     # same answer either way, so this can't be used to find out who has an account
     return JSONResponse({"ok": True, "email_enabled": emailer.enabled()})
 
@@ -375,8 +436,7 @@ async def me(request: Request):
     user, uid = request.state.user, _uid(request)
     if request.method == "DELETE":
         d = await _json(request)
-        if not accounts.authenticate(user["email"], str(d.get("password", ""))):
-            raise ApiError("Enter your password to delete your account.", 403)
+        _check_password(request, str(d.get("password", "")), "Enter your password to delete your account.")
         await run_in_threadpool(payments.cancel, accounts.get_user(uid) or {})
         await run_in_threadpool(accounts.delete_user, uid)
         resp = JSONResponse({"ok": True})
@@ -384,14 +444,19 @@ async def me(request: Request):
         return resp
     if request.method == "PATCH":
         d = await _json(request)
-        if d.get("name") and d["name"].strip() != user["name"]:
-            accounts.rename_user(uid, d["name"])
+        if d.get("name") and _text(d["name"], 80, "That name") != user["name"]:
+            accounts.rename_user(uid, _text(d["name"], 80))
         if d.get("level") in ("beginner", "intermediate", "advanced"):
             set_student_level(uid, d["level"])
         if "quiz_length" in d:
-            set_student_quiz_length(uid, int(d["quiz_length"]))
+            set_student_quiz_length(uid, _int(d["quiz_length"], 5))
         if d.get("new_password"):
-            accounts.change_password(uid, d.get("current_password", ""), d["new_password"])
+            _check_password(request, str(d.get("current_password", "")), "Your current password is incorrect.")
+            accounts.set_password(uid, str(d["new_password"]))
+            accounts.end_all_sessions(uid)              # signs out every other device
+            resp = JSONResponse({"user": _me(accounts.get_user(uid))})
+            _set_session_cookie(request, resp, accounts.create_session(uid))
+            return resp
         user = accounts.get_user(uid)
     return {"user": _me(user)}
 
@@ -417,12 +482,12 @@ async def modules(request: Request):
     if request.method == "GET":
         return {"modules": [_module_card(m, uid) for m in list_modules(owner_id=uid)]}
     d = await _json(request)
-    name = str(d.get("name", "")).strip()
+    name = _text(d.get("name"), 120, "That name")
     if not name:
         raise ApiError("Give the module a name.")
     teacher_id = d.get("teacher_id") if d.get("teacher_id") in TEACHERS else DEFAULT_TEACHER
     _check_teacher(request.state.user, teacher_id)
-    mid = create_module(name, str(d.get("description", "")), parse_topics_text(d.get("topics_text", "")),
+    mid = create_module(name, _text(d.get("description"), 2000, "That description"), parse_topics_text(_text(d.get("topics_text"), 20000, "That topic list")),
                         teacher_id=teacher_id, owner_id=uid)
     set_active_module(uid, mid)
     return {"module": _module_detail(mid, uid)}
@@ -442,7 +507,8 @@ async def module(request: Request):
     tid = d.get("teacher_id")
     if tid in TEACHERS:
         _check_teacher(request.state.user, tid, (get_module(mid) or {}).get("teacher_id"))
-    update_module(mid, d.get("name"), d.get("description"), tid if tid in TEACHERS else None)
+    update_module(mid, _text(d["name"], 120, "That name") if d.get("name") is not None else None,
+                  _text(d["description"], 2000, "That description") if d.get("description") is not None else None, tid if tid in TEACHERS else None)
     return {"module": _module_detail(mid, uid)}
 
 
@@ -451,7 +517,7 @@ async def topics(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
     d = await _json(request)
-    set_module_topics(mid, parse_topics_text(d.get("text", "")))
+    set_module_topics(mid, parse_topics_text(_text(d.get("text"), 20000, "That topic list")))
     return {"module": _module_detail(mid, uid)}
 
 
@@ -479,9 +545,9 @@ async def _reindex(mid):
     extras.forget_module_lessons(mid)       # notes changed, so saved lessons may be out of date
     try:
         return await run_in_threadpool(rebuild_module_index, mid)
-    except Exception as e:
+    except Exception:
         traceback.print_exc()
-        raise ApiError(f"Notes saved, but indexing failed: {e}", 500)
+        raise ApiError("Notes saved, but they could not be indexed. Please try again.", 500)
 
 
 @api
@@ -508,8 +574,11 @@ async def upload_notes(request: Request):
                 _need_ai(request)
                 text = await _ai(request, "photo", photo_to_markdown, data, ext)
                 saved.append(save_pasted_notes(mid, f"photo {os.path.splitext(name)[0]}", text))
-            except Exception as e:
+            except (ApiError, LimitReached, ValueError) as e:
                 problems.append(f"{name}: {e}")
+            except Exception:
+                traceback.print_exc()
+                problems.append(f"{name}: this photo could not be read")
         elif ext in NOTE_EXTS:
             saved += save_note_files(mid, [(name, data)])
         else:
@@ -523,10 +592,10 @@ async def paste_notes(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
     d = await _json(request)
-    text = str(d.get("text", "")).strip()
+    text = _text(d.get("text"), 1_000_000, "That text")
     if not text:
         raise ApiError("Paste some text first.")
-    fname = save_pasted_notes(mid, str(d.get("title") or "my notes"), text)
+    fname = save_pasted_notes(mid, str(d.get("title") or "my notes")[:80], text)
     chunks = await _reindex(mid)
     return {"saved": [fname], "chunks": chunks, "module": _module_detail(mid, uid)}
 
@@ -538,7 +607,7 @@ async def link_notes(request: Request):
     _module_or_404(mid, uid)
     d = await _json(request)
     try:
-        title, text, kind = await run_in_threadpool(link_to_notes, str(d.get("url", "")))
+        title, text, kind = await run_in_threadpool(link_to_notes, _text(d.get("url"), 500, "That link"))
     except (ValueError, RuntimeError) as e:
         raise ApiError(str(e))
     fname = save_pasted_notes(mid, title, text)
@@ -562,7 +631,7 @@ async def lesson(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     m = _module_or_404(mid, uid)
     d = await _json(request)
-    topic, req = str(d.get("topic", "")).strip(), str(d.get("request", "")).strip()
+    topic, req = _text(d.get("topic"), 300, "That topic"), _text(d.get("request"), 2000, "That request")
     if not topic and not req:
         raise ApiError("What should the lesson be about?")
     user = request.state.user
@@ -609,11 +678,11 @@ async def lesson_ask(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
     d = await _json(request)
-    q = str(d.get("question", "")).strip()
+    q = _text(d.get("question"), 2000, "That question")
     if not q:
         raise ApiError("Type your question.")
     _need_ai(request, feature="lesson_ask")
-    steps = await _ai(request, "lesson_ask", answer_in_lesson, mid, str(d.get("title", "")), d.get("steps", []) or [], q)
+    steps = await _ai(request, "lesson_ask", answer_in_lesson, mid, str(d.get("title", ""))[:300], (d.get("steps") if isinstance(d.get("steps"), list) else [])[:60], q)
     return {"steps": steps}
 
 
@@ -629,10 +698,10 @@ async def quiz(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
     d = await _json(request)
-    topic = str(d.get("topic", "")).strip()
+    topic = _text(d.get("topic"), 300, "That topic")
     if not topic:
         raise ApiError("Pick a topic to be quizzed on.")
-    n = int(d.get("count") or (get_student(uid) or {}).get("quiz_length", 5))
+    n = _int(d.get("count") or (get_student(uid) or {}).get("quiz_length", 5), 5)
     if not plans.ai_allowed(request.state.user):        # Free: fill-in-the-blank from the documents
         from agents.doc_teacher import doc_quiz, has_documents
         if not await run_in_threadpool(has_documents, mid):
@@ -643,14 +712,14 @@ async def quiz(request: Request):
         except ValueError as e:
             raise ApiError(str(e))
         qid = uuid.uuid4().hex
-        _quizzes[qid] = {"module_id": mid, "user_id": uid, **q}
+        _keep_quiz(qid, {"module_id": mid, "user_id": uid, **q})
         return {"quiz": _public_quiz(qid, q)}
     _need_ai(request)
     q = await _ai(request, "quiz", generate_quiz, topic, get_learner_profile(uid, mid) or {}, mid, max(3, min(n, 10)))
     if not q.get("questions"):
         raise ApiError("Couldn't write a quiz just now. Try again.", 502)
     qid = uuid.uuid4().hex
-    _quizzes[qid] = {"module_id": mid, "user_id": uid, **q}
+    _keep_quiz(qid, {"module_id": mid, "user_id": uid, **q})
     return {"quiz": _public_quiz(qid, q)}
 
 
@@ -685,12 +754,12 @@ async def chat(request: Request):
     uid, mid = _uid(request), request.path_params["mid"]
     _module_or_404(mid, uid)
     d = await _json(request)
-    message = str(d.get("message", "")).strip()
+    message = _text(d.get("message"), 4000, "That message")
     if not message:
         raise ApiError("Type a message.")
     _need_ai(request)
-    history = d.get("history") or []
-    hist = "\n".join(f"{h.get('role', 'user')}: {str(h.get('content', ''))[:1500]}" for h in history[-10:])
+    history = [h for h in d["history"] if isinstance(h, dict)] if isinstance(d.get("history"), list) else []
+    hist = "\n".join(f"{'assistant' if h.get('role') == 'assistant' else 'user'}: {str(h.get('content', ''))[:1500]}" for h in history[-10:])
     from graph.workflow import build_workflow
     wf = getattr(request.app.state, "workflow", None)
     if wf is None:
@@ -702,7 +771,7 @@ async def chat(request: Request):
     q = result.get("quiz_data")
     if q and q.get("questions"):
         qid = uuid.uuid4().hex
-        _quizzes[qid] = {"module_id": mid, "user_id": uid, **q}
+        _keep_quiz(qid, {"module_id": mid, "user_id": uid, **q})
         out["quiz"] = _public_quiz(qid, q)
     return out
 
@@ -835,7 +904,7 @@ async def plans_info(request: Request):
     if plan == (user.get("plan") or "free"):
         raise ApiError("You're already on that plan.")
     period = "yearly" if d.get("period") == "yearly" else "monthly"
-    req = upgrades.create(user["user_id"], plan, str(d.get("note") or ""), period)
+    req = upgrades.create(user["user_id"], plan, _text(d.get("note"), 1000, "That note"), period)
     print(f"[plans] {user['email']} asked for {plan} ({period})", flush=True)
     return {"pending": req}
 
@@ -869,14 +938,14 @@ async def payments_webhook(request: Request):
 @api
 async def feedback(request: Request):
     d = await _json(request)
-    msg = str(d.get("message", "")).strip()
+    msg = _text(d.get("message"), 4000, "That message")
     if len(msg) < 3:
         raise ApiError("Write a few words first.")
     if _rate_limited("fb:" + _uid(request), limit=10, window=3600):
         raise ApiError("Thanks! That's plenty for now.", 429)
     _record_failure("fb:" + _uid(request))
-    extras.add_feedback(_uid(request), msg, str(d.get("page", "")))
-    print(f"[feedback] {request.state.user['email']}: {msg[:120]}", flush=True)
+    extras.add_feedback(_uid(request), msg, str(d.get("page", ""))[:200])
+    print(f"[feedback] {request.state.user['user_id']}: {msg[:120]!r}", flush=True)
     return {"ok": True}
 
 
@@ -885,7 +954,8 @@ async def health(request: Request):
         await run_in_threadpool(accounts.count_users)
         return JSONResponse({"ok": True, "db": "ok", "ai": llm.ai_ready()})
     except Exception as e:
-        return JSONResponse({"ok": False, "db": str(e)[:200]}, status_code=503)
+        print(f"[health] {type(e).__name__}: {str(e)[:200]}", flush=True)
+        return JSONResponse({"ok": False, "db": "error"}, status_code=503)
 
 
 async def client_error(request: Request):
@@ -893,8 +963,8 @@ async def client_error(request: Request):
     if not _rate_limited("cerr:" + ip, limit=20, window=3600):
         _record_failure("cerr:" + ip)
         d = await _json(request)
-        print(f"[client-error] {str(d.get('message', ''))[:300]} @ {str(d.get('page', ''))[:120]} "
-              f"{str(d.get('stack', ''))[:500]}", flush=True)
+        print(f"[client-error] {str(d.get('message', ''))[:300]!r} @ {str(d.get('page', ''))[:120]!r} "
+              f"{str(d.get('stack', ''))[:500]!r}", flush=True)
     return JSONResponse({"ok": True})
 
 
@@ -904,14 +974,8 @@ async def my_usage(request: Request):
     return {"usage": plans.summary(request.state.user)}
 
 
-def _require_admin(request: Request):
-    if not request.state.user.get("is_admin"):
-        raise ApiError("Admins only.", 403)
-
-
-@api
+@admin_api
 async def admin_users(request: Request):
-    _require_admin(request)
     month = usage.all_users_month()
     users = []
     for u in accounts.list_users():
@@ -931,9 +995,8 @@ async def admin_users(request: Request):
                          for r in upgrades.list_pending()]}
 
 
-@api
+@admin_api
 async def admin_user(request: Request):
-    _require_admin(request)
     d = await _json(request)
     plan = d.get("plan")
     if plan not in plans.PLANS:
@@ -947,9 +1010,8 @@ async def admin_user(request: Request):
     return {"ok": True}
 
 
-@api
+@admin_api
 async def admin_reset_link(request: Request):
-    _require_admin(request)
     u = accounts.get_user(request.path_params["uid"])
     if not u:
         raise ApiError("User not found.", 404)
@@ -957,16 +1019,14 @@ async def admin_reset_link(request: Request):
             "expires_hours": accounts.TOKEN_HOURS["reset"]}
 
 
-@api
+@admin_api
 async def admin_feedback(request: Request):
-    _require_admin(request)
     extras.mark_feedback(request.path_params["fid"], bool((await _json(request)).get("done", True)))
     return {"ok": True}
 
 
-@api
+@admin_api
 async def admin_request(request: Request):
-    _require_admin(request)
     r = upgrades.get(request.path_params["rid"])
     if not r or r["status"] != "pending":
         raise ApiError("That request is no longer open.", 404)
@@ -1057,6 +1117,7 @@ if os.path.isdir(os.path.join(DIST, "icons")):
     routes.append(Mount("/icons", StaticFiles(directory=os.path.join(DIST, "icons")), name="icons"))
 if os.path.isdir(os.path.join(DIST, "assets")):
     routes.append(Mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets"))
+routes.append(Route("/api/{path:path}", no_such_api, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]))
 routes.append(Route("/{path:path}", spa))
 
-app = Starlette(routes=routes, lifespan=lifespan)
+app = Starlette(routes=routes, lifespan=lifespan, middleware=[Middleware(Guard)])
