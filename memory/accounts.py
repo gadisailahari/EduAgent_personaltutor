@@ -20,6 +20,7 @@ from memory.long_term_db import _connect, _now, get_or_create_student, USE_POSTG
 SESSION_DAYS = 30
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD = 8
+_COMMON = {"password", "password1", "password123", "12345678", "123456789", "1234567890", "qwertyuiop", "qwerty123", "iloveyou", "11111111", "abcd1234", "abc12345", "letmein123", "welcome123"}
 _SCRYPT = dict(n=2 ** 14, r=8, p=1, dklen=32)
 
 
@@ -180,8 +181,7 @@ def count_referrals(user_id: str) -> int:
 
 
 def set_password(user_id: str, new: str):
-    if len(new or "") < MIN_PASSWORD:
-        raise AccountError(f"Password must be at least {MIN_PASSWORD} characters.")
+    _check_new(new)
     conn = _connect()
     conn.execute("UPDATE users SET password_hash=? WHERE user_id=?", (hash_password(new), user_id))
     conn.commit()
@@ -227,14 +227,23 @@ def get_user(user_id: str):
     return _user_row(r)
 
 
+def _check_new(password):
+    """Rules for a new password. Existing accounts keep working with the password they have."""
+    if not isinstance(password, str) or not MIN_PASSWORD <= len(password) <= 200:
+        raise AccountError(f"Password must be {MIN_PASSWORD} to 200 characters.")
+    if len(set(password)) < 4 or password.lower() in _COMMON:
+        raise AccountError("That password is too easy to guess. Please pick another.")
+
+
 def create_user(name: str, email: str, password: str) -> dict:
     name, email = (name or "").strip(), (email or "").strip().lower()
     if not name:
         raise AccountError("Please enter your name.")
     if not EMAIL_RE.match(email):
         raise AccountError("Please enter a valid email address.")
-    if len(password or "") < MIN_PASSWORD:
-        raise AccountError(f"Password must be at least {MIN_PASSWORD} characters.")
+    if len(name) > 80 or len(email) > 254:
+        raise AccountError("That name or email is too long.")
+    _check_new(password)
     first = count_users() == 0
     user_id = uuid.uuid4().hex
     conn = _connect()
@@ -267,20 +276,6 @@ def authenticate(email: str, password: str):
     conn.commit()
     conn.close()
     return get_user(r[0])
-
-
-def change_password(user_id: str, current: str, new: str):
-    conn = _connect()
-    r = conn.execute("SELECT password_hash FROM users WHERE user_id=?", (user_id,)).fetchone()
-    conn.close()
-    if not r or not verify_password(current or "", r[0]):
-        raise AccountError("Your current password is incorrect.")
-    if len(new or "") < MIN_PASSWORD:
-        raise AccountError(f"New password must be at least {MIN_PASSWORD} characters.")
-    conn = _connect()
-    conn.execute("UPDATE users SET password_hash=? WHERE user_id=?", (hash_password(new), user_id))
-    conn.commit()
-    conn.close()
 
 
 def rename_user(user_id: str, name: str):
