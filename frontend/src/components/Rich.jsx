@@ -22,8 +22,8 @@ export function richHtml(text, inline = false) {
     .replace(/(^|[^\\])\$([^$\n]+?)\$/g, (_, pre, m) => `${pre}@@M${maths.push([m, false]) - 1}@@`)
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => `@@M${maths.push([m, false]) - 1}@@`);
   let html = inline ? marked.parseInline(src) : marked.parse(src);
-  html = DOMPurify.sanitize(html, { ADD_ATTR: ["target"] });
-  return html.replace(/@@M(\d+)@@/g, (_, i) => mathHtml(maths[+i][0], maths[+i][1]));
+  html = html.replace(/@@M(\d+)@@/g, (m, i) => (maths[+i] ? mathHtml(maths[+i][0], maths[+i][1]) : m));
+  return DOMPurify.sanitize(html, { ADD_ATTR: ["target"], FORBID_TAGS: ["form", "button", "textarea", "select", "style"] });   // last step, so it also covers the maths
 }
 
 export default function Rich({ text, inline = false, className = "" }) {
