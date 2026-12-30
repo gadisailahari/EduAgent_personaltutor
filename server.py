@@ -1101,6 +1101,12 @@ async def lifespan(app):
           f" · free AI trial={plans.FREE_AI_TRIAL} · email={'on' if emailer.enabled() else 'off'} · "
           f"payments={'on' if payments.enabled() else 'manual'} · sentry={'on' if os.environ.get('SENTRY_DSN') else 'off'}",
           flush=True)
+    # Locked-out owner: set ADMIN_RECOVERY=1 in Railway, read the one-time link from the deploy log, then remove it.
+    if os.environ.get("ADMIN_RECOVERY") == "1":
+        base = os.environ.get("PUBLIC_URL", "").rstrip("/") or f"https://{os.environ.get('RAILWAY_PUBLIC_DOMAIN', 'localhost:8000')}"
+        for u in [u for u in accounts.list_users() if u["is_admin"]]:
+            tok = accounts.create_token(u["user_id"], "reset")
+            print(f"[recovery] one-time password reset for admin {u['email']} (valid 2 hours): {base}/#/reset?token={tok}", flush=True)
     yield
 
 
